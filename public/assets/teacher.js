@@ -4729,10 +4729,25 @@ function SettingsAcademy({ onInfo }) {
     </div>`;
 }
 
+// 제작 엔진 설치 파일은 윈도우 전용이에요 (11/29: 맥북에서 받은 원장님 화면에 .bat 이 글자 편집기로 열렸어요).
+// 맥, 아이패드, 휴대폰이면 받기 전에 윈도우 PC에서 하라고 알려요. 받으면 연결 코드가 바뀌어 이미 연결된 엔진이 끊기기도 해서요
+function nonWindowsDevice() {
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  if (/Windows/i.test(ua)) return '';
+  if (/iPhone|Android/i.test(ua)) return '휴대폰';
+  if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return '아이패드';
+  if (/Macintosh|Mac OS/i.test(ua)) return '맥';
+  return '윈도우가 아닌 컴퓨터';
+}
+// '맥이에요', '아이패드예요' (받침이 있으면 이에요)
+const isYo = (w) => { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? `${w}이에요` : `${w}예요`; };
+
 function SettingsEngine({ owner }) {
   const { data, reload } = useAsync(() => api('/api/admin/settings'), []);
   const [busy, setBusy] = useState('');
   const [code, setCode] = useState('');
+  const [anyway, setAnyway] = useState(false);
+  const notWin = nonWindowsDevice();
   useEffect(() => {
     const t = setInterval(() => reload(true), 20000);
     return () => clearInterval(t);
@@ -4795,8 +4810,12 @@ function SettingsEngine({ owner }) {
         </ol>
         <p class="muted" style="margin:0;font-size:13.5px">그다음부터는 엔진이 스스로 새 버전으로 바뀌어요.</p>
         <p class="muted" style="margin:0;font-size:13.5px">GitHub 공개판에서 받은 설치 파일(IvyEngine-Setup.bat)을 쓸 때는 먼저 <b>연결 코드만 만들기</b> → <b>코드 복사</b>를 누른 뒤 그 파일을 실행해요. 복사해 둔 코드를 저절로 찾아요.</p>
-        <div class="row wrap" style="gap:8px"><${Btn} kind="primary" icon="monitorDown" busy=${busy === 'inst'} onClick=${getInstaller}>엔진 설치 파일 받기</${Btn}>
-          ${code ? null : html`<${Btn} kind="ghost" size="sm" icon="link" onClick=${makeCode}>연결 코드만 만들기</${Btn}>`}</div>
+        ${notWin && !anyway
+          ? html`<div class="notice amber" role="status"><${Icon} name="alert" /><div><b>지금 이 기기는 ${isYo(notWin)}. 제작 엔진은 윈도우 PC에만 설치돼요.</b>
+              <div style="font-size:13.5px;margin-top:2px">학원 윈도우 PC에서 이 사이트에 로그인해 이 화면을 열고 <b>엔진 설치 파일 받기</b>를 눌러 주세요. 반, 학생, 숙제 관리는 ${notWin}에서도 그대로 돼요.</div>
+              <button type="button" class="btn link" style="margin-top:6px;padding:0;font-size:13px" onClick=${() => setAnyway(true)}>그래도 여기서 받기 (윈도우 PC로 옮겨 실행할 때)</button></div></div>`
+          : html`<div class="row wrap" style="gap:8px"><${Btn} kind="primary" icon="monitorDown" busy=${busy === 'inst'} onClick=${getInstaller}>엔진 설치 파일 받기</${Btn}>
+          ${code ? null : html`<${Btn} kind="ghost" size="sm" icon="link" onClick=${makeCode}>연결 코드만 만들기</${Btn}>`}</div>`}
         ${s.engine_connected && html`<div class="faint" style="font-size:12.5px">설치 파일을 새로 받으면 예전 연결은 끊기고 새 연결로 바뀌어요. 설치 파일 안에 연결 정보가 있으니 다른 사람에게 보내지 마세요.</div>`}
         ${code && html`<div class="stack sm"><div class="code">${code}</div><div class="row" style="gap:8px"><${Btn} kind="primary" size="sm" icon="copy" onClick=${() => copyText(code)}>코드 복사</${Btn}><span class="faint" style="font-size:12.5px">이 코드는 지금만 보여요.</span></div></div>`}
       </div></section>`}
