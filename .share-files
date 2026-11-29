@@ -3,6 +3,7 @@
 .github/workflows/update.yml
 .gitignore
 .share-files
+IvyEngine-Setup.bat
 LICENSE
 README.md
 docs/HANDOFF.md
@@ -721,6 +722,7 @@ public/print.html
 public/report.html
 public/sw.js
 scripts/check-books.mjs
+scripts/check-engine-setup.mjs
 scripts/check-flags-fix.mjs
 scripts/check-graderoll.mjs
 scripts/check-grammar-order.mjs

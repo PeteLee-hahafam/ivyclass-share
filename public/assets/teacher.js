@@ -4794,6 +4794,7 @@ function SettingsEngine({ owner }) {
           <li>설치가 끝나면 엔진 설정 화면이 열려요. Claude API 키와 선생님 목소리를 골라 저장해요.</li>
         </ol>
         <p class="muted" style="margin:0;font-size:13.5px">그다음부터는 엔진이 스스로 새 버전으로 바뀌어요.</p>
+        <p class="muted" style="margin:0;font-size:13.5px">GitHub 공개판에서 받은 설치 파일(IvyEngine-Setup.bat)을 쓸 때는 먼저 <b>연결 코드만 만들기</b> → <b>코드 복사</b>를 누른 뒤 그 파일을 실행해요. 복사해 둔 코드를 저절로 찾아요.</p>
         <div class="row wrap" style="gap:8px"><${Btn} kind="primary" icon="monitorDown" busy=${busy === 'inst'} onClick=${getInstaller}>엔진 설치 파일 받기</${Btn}>
           ${code ? null : html`<${Btn} kind="ghost" size="sm" icon="link" onClick=${makeCode}>연결 코드만 만들기</${Btn}>`}</div>
         ${s.engine_connected && html`<div class="faint" style="font-size:12.5px">설치 파일을 새로 받으면 예전 연결은 끊기고 새 연결로 바뀌어요. 설치 파일 안에 연결 정보가 있으니 다른 사람에게 보내지 마세요.</div>`}
