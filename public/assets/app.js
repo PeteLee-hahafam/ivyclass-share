@@ -1,4 +1,4 @@
-import { html, render, useState, useEffect, api, Icon, Btn, Field, Toasts, ConfirmHost, toastErr, ChalkLine, hasHangul, hanToEng, useCapsLock, KeyWarn, RecoveryCard } from './ui.js';
+import { html, render, useState, useEffect, useRef, api, Icon, Btn, Field, Toasts, ConfirmHost, toastErr, ChalkLine, hasHangul, hanToEng, useCapsLock, KeyWarn, RecoveryCard } from './ui.js';
 import { TeacherApp } from './teacher.js';
 import { StudentApp } from './student.js';
 // 화면 파일을 모두 받아 여기까지 왔어요 (index.html 의 CDN 확인이 보고 있어요, worker.js)
@@ -65,7 +65,24 @@ function Login({ info, onDone }) {
 // 아이디나 비밀번호를 잊었을 때: 학생은 선생님께, 선생님은 복구 코드로 새 비밀번호를 정해요
 const fmtCode = (v) => v.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1-');
 
+// 복구 코드 화면 아래 '강의실 시작하기·강의실로 가기' 단추 (11/29): 누른 뒤 원장님 화면을 불러오는 동안 아무 표시가 없어서
+// 처음 설치하신 원장님이 "멈췄다"고 하셨어요. 도는 표시를 보여 주고, 12초가 지나도 그대로면 새로 불러와요.
+// 이때는 계정과 로그인이 이미 만들어져 있어서 새로고침해도 원장님 화면이나 로그인 화면으로 가요
+function useGo(onDone) {
+  const [going, setGoing] = useState(false);
+  const t = useRef(0);
+  useEffect(() => () => clearTimeout(t.current), []);
+  const go = () => {
+    if (going) return;
+    setGoing(true);
+    t.current = setTimeout(() => location.reload(), 12000);
+    onDone();
+  };
+  return [going, go];
+}
+
 function Forgot({ info, onBack, onDone }) {
+  const [going, go] = useGo(onDone);
   const [step, setStep] = useState('code');
   const [lost, setLost] = useState(false);
   const [code, setCode] = useState('');
@@ -120,7 +137,7 @@ function Forgot({ info, onBack, onDone }) {
             <${RecoveryCard} code=${res.recovery_code} loginId=${res.login_id} academy=${info.academy_name} />
             <label class="ack"><input type="checkbox" checked=${kept} onChange=${(e) => setKept(e.target.checked)} />사진을 찍거나 종이에 적어 두었어요</label></div>`
         : html`<div class="faint" style="font-size:13px;margin-top:14px">복구 코드는 그대로 쓸 수 있어요.</div>`}
-      <${Btn} kind="primary" size="lg" block cls="mt" disabled=${!!res.recovery_code && !kept} onClick=${onDone}>강의실로 가기</${Btn}>
+      <${Btn} kind="primary" size="lg" block cls="mt" busy=${going} disabled=${(!!res.recovery_code && !kept) || going} onClick=${go}>${going ? '강의실 여는 중…' : '강의실로 가기'}</${Btn}>
     </div></${AuthShell}>`;
   }
 
@@ -168,6 +185,7 @@ function Forgot({ info, onBack, onDone }) {
 }
 
 function Setup({ info, onDone }) {
+  const [going, go] = useGo(onDone);
   const [f, setF] = useState({ setup_code: '', academy_name: '', name: '', login_id: '', password: '', password2: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -199,7 +217,7 @@ function Setup({ info, onDone }) {
       <${RecoveryCard} code=${made.recovery_code} loginId=${made.login_id} academy=${academy} />
       <div class="faint" style="font-size:13px;margin-top:12px">휴대폰으로 사진을 찍거나 종이에 적어 집에 두세요. 학생이 볼 수 있는 곳은 피해 주세요.</div>
       <label class="ack" style="margin-top:14px"><input type="checkbox" checked=${kept} onChange=${(e) => setKept(e.target.checked)} />사진을 찍거나 종이에 적어 두었어요</label>
-      <${Btn} kind="primary" size="lg" block cls="mt" disabled=${!kept} onClick=${onDone}>강의실 시작하기</${Btn}>
+      <${Btn} kind="primary" size="lg" block cls="mt" busy=${going} disabled=${!kept || going} onClick=${go}>${going ? '강의실 여는 중…' : '강의실 시작하기'}</${Btn}>
     </div></${AuthShell}>`;
   }
   return html`<${AuthShell} info=${info}><form class="auth-card" onSubmit=${submit}>
