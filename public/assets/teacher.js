@@ -4649,7 +4649,7 @@ function SettingsAcademy({ onInfo }) {
   if (!f) return html`<${Skel} h=${30} w="40%" mb=${20} /><${Skel} h=${240} />`;
   const s = data.settings;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const dirty = ['academy_name', 'app_name', 'header_text', 'academy_phone', 'complete_threshold', 'prevent_skip', 'focus_guard', 'review_quiz', 'chunk_read', 'hw_warn', 'push_auto', 'push_hour', 'default_minutes', 'default_tone', 'app_label', 'app_icon_mode', 'app_icon_bg'].some((k) => String(f[k] ?? '') !== String(s[k] ?? ''));
+  const dirty = ['academy_name', 'app_name', 'header_text', 'academy_phone', 'complete_threshold', 'prevent_skip', 'focus_guard', 'review_quiz', 'chunk_read', 'hw_warn', 'push_auto', 'push_hour', 'default_minutes', 'default_tone', 'app_label', 'app_icon_mode', 'app_icon_bg', 'cdn_host'].some((k) => String(f[k] ?? '') !== String(s[k] ?? ''));
   const save = async () => {
     setBusy('save');
     try {
@@ -4688,6 +4688,7 @@ function SettingsAcademy({ onInfo }) {
           <${Field} label="앱 이름" hint="학생 앱 위쪽과 로그인 화면에 보여요"><input value=${f.app_name} onInput=${set('app_name')} /></${Field}></div>
         <div class="grid2"><${Field} label="판서 머리글 (선택)" hint="비우면 강의 출처가 들어가요"><input value=${f.header_text} onInput=${set('header_text')} placeholder="예: 고1 내신 대비반" /></${Field}>
           <${Field} label="학원 전화번호 (선택)" hint="출력용 숙제지 아래쪽에 들어가요"><input value=${f.academy_phone || ''} onInput=${set('academy_phone')} placeholder="예: 031-000-0000" inputmode="tel" /></${Field}></div>
+        <div class="grid2"><${Field} label="서울 CDN 주소 (선택)" hint="저녁에 영상이 끊기면 Bunny CDN 에서 만든 주소를 넣어요. 강의 영상과 듣기 음원을 서울에서 보내요. 비우면 꺼져요"><input value=${f.cdn_host || ''} onInput=${set('cdn_host')} placeholder="예: myacademy.b-cdn.net" autocomplete="off" spellcheck="false" /></${Field}></div>
       </div></section>
       <section class="panel"><div class="panel-h"><h2>휴대폰 앱 아이콘</h2></div><div class="panel-b">
         <div class="appicon-row">
