@@ -27,6 +27,9 @@ import { syncAppIcon, previewIcon, ICON_BGS } from './appicon.js';
 const WORKING = ['queued', 'scripting', 'render_queued', 'rendering'];
 // 11/28: 아이비 그래머(교재, 강의, 문제)를 맨 위 메뉴로 꺼냈어요. 처음 쓰는 분도 '문법'을 바로 찾아요
 const NAV = [['/', '오늘', 'today', 'home'], ['/lectures', '강의', 'lectures', 'library'], ['/grammar', '문법', 'grammar', 'book'], ['/classes', '반', 'classes', 'users'], ['/settings', '설정', 'settings', 'settings']];
+// 휴대폰 아래 메뉴 (11/29 형님: 가운데 숙제 단추가 가운데가 아니에요). 문법을 더한 뒤 왼쪽 둘, 오른쪽 셋이 됐어요.
+// 설정은 위쪽 이름 단추 메뉴로 옮기고 양쪽 둘씩 두어 종이비행기가 한가운데 오게 해요. 컴퓨터 화면 위쪽 메뉴에는 설정이 그대로 있어요
+const TABS = NAV.filter(([, , key]) => key !== 'settings');
 const SECTION = { '': 'today', lectures: 'lectures', new: 'lectures', lecture: 'lectures', gl: 'lectures', review: 'lectures', edit: 'lectures', exams: 'lectures', listen: 'lectures', grammar: 'grammar', classes: 'classes', settings: 'settings' };
 const TITLES = { '': '오늘', lectures: '강의', new: '새 강의', lecture: '강의', review: '검수', edit: '강의 편집', exams: '시험', listen: '듣기 평가', grammar: '아이비 그래머', classes: '반', settings: '설정' };
 
@@ -529,9 +532,9 @@ export function TeacherApp({ info, me, onLogout, onInfo }) {
     </header>
     <main class="t-main">${page}</main>
     <nav class="t-tabs" aria-label="메뉴">
-      ${NAV.slice(0, 2).map(([p, label, key, ic]) => html`<a href=${'#' + p} class=${sec === key ? 'on' : ''}><${Icon} name=${ic} size="lg" />${label}${key === 'lectures' && review > 0 && html`<span class="tb-badge num">${review}</span>`}</a>`)}
+      ${TABS.slice(0, 2).map(([p, label, key, ic]) => html`<a href=${'#' + p} class=${sec === key ? 'on' : ''}><${Icon} name=${ic} size="lg" />${label}${key === 'lectures' && review > 0 && html`<span class="tb-badge num">${review}</span>`}</a>`)}
       <button type="button" class="plus" onClick=${() => openAssign({})} aria-label="숙제 내기"><span><${Icon} name="send" size="lg" /></span></button>
-      ${NAV.slice(2).map(([p, label, key, ic]) => html`<a href=${'#' + p} class=${sec === key ? 'on' : ''}><${Icon} name=${ic} size="lg" />${label}${key === 'classes' && ltNew > 0 && html`<span class="tb-badge num">${ltNew}</span>`}</a>`)}
+      ${TABS.slice(2).map(([p, label, key, ic]) => html`<a href=${'#' + p} class=${sec === key ? 'on' : ''}><${Icon} name=${ic} size="lg" />${label}${key === 'classes' && ltNew > 0 && html`<span class="tb-badge num">${ltNew}</span>`}</a>`)}
     </nav>
     ${palette && html`<${Palette} me=${me} onClose=${() => setPalette(false)} onLogout=${onLogout} />`}
     <${AssignHost} />
@@ -559,6 +562,7 @@ function MeMenu({ me, onLogout }) {
       <span class="nm">${teacherTitle(me.name).name}</span>${teacherTitle(me.name).title && html`<span class="rl">${teacherTitle(me.name).title}</span>`}<${Icon} name="chevronDown" size="sm" /></button>
     ${open && html`<div class="pop" role="menu">
       <div class="pop-h"><div style="font-weight:750">${me.name}</div><div class="faint" style="font-size:12.5px">${me.owner ? '원장님' : '선생님'}, 아이디 ${me.login_id}</div></div>
+      <a href="#/settings" role="menuitem" onClick=${() => setOpen(false)}><${Icon} name="settings" />설정</a>
       <a href="#/settings/account" role="menuitem" onClick=${() => setOpen(false)}><${Icon} name="user" />내 계정</a>
       <a href="#/settings/preview" role="menuitem" onClick=${() => setOpen(false)}><${Icon} name="phone" />학생 화면 보기</a>
       <button class="pi" role="menuitem" onClick=${() => { setOpen(false); onLogout(); }}><${Icon} name="logout" />로그아웃</button>
