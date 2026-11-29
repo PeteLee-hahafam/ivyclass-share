@@ -249,11 +249,26 @@ def _google(text, key, voice, speed, out_wav):
 
 
 def _gerr(r):
+    reasons = []
     try:
         e = r.json().get('error') or {}
         msg = e.get('message') or str(e)
-    except ValueError:
+        reasons = [str(d.get('reason') or '') for d in (e.get('details') or []) if isinstance(d, dict)]
+    except (ValueError, AttributeError):
         msg = r.text[:300]
+    low = msg.lower()
+    # 11/29 원장님 모임: 키 문제를 "맞지 않거나 켜져 있지 않아요" 하나로만 알려서 무엇을 고칠지 몰랐어요 (ElevenLabs 와 같은 결함).
+    # Google 은 틀린 키를 400 으로 줘서 영어 그대로 보이기도 했어요. 경우를 나눠 알려요
+    if 'API_KEY_INVALID' in reasons or 'api key not valid' in low or 'api key expired' in low:
+        return 'Google API 키가 맞지 않아요. 키(AIza 로 시작)를 앞뒤 빈칸 없이 다시 붙여 넣어 주세요.'
+    if 'SERVICE_DISABLED' in reasons or 'has not been used in project' in low or 'it is disabled' in low:
+        link = re.search(r'https://console\.(?:developers|cloud)\.google\.com/\S+', msg)
+        where = f' 이 주소를 열어 "사용"을 누르면 돼요: {link.group(0).rstrip(".,)")}' if link else ' Google Cloud → API 및 서비스 → 라이브러리에서 찾아 "사용"을 눌러 주세요.'
+        return f'이 키를 만든 Google 프로젝트에서 이 API 가 꺼져 있어요.{where} 켠 뒤 몇 분 기다렸다 다시 해 주세요.'
+    if 'BILLING_DISABLED' in reasons or 'billing' in low:
+        return 'Google 프로젝트에 결제 계정이 연결되어 있지 않아요. 무료 한도 안에서 써도 결제 계정 연결은 필요해요 (Google Cloud → 결제).'
+    if 'API_KEY_SERVICE_BLOCKED' in reasons or 'are blocked' in low:
+        return 'API 키에 사용 제한이 걸려 있어요. Google Cloud → 사용자 인증 정보 → 이 키 → API 제한사항에서 이 API 를 허용하거나 제한을 꺼 주세요.'
     if r.status_code in (401, 403):
         return f'API 키가 맞지 않거나 이 기능이 켜져 있지 않아요 ({msg[:200]})'
     return f'{r.status_code} {msg[:300]}'
@@ -533,10 +548,23 @@ def _eerr(r):
             st, msg = '', str(d)
     except ValueError:
         st, msg = '', r.text[:300]
+    low = msg.lower()
     # 글자 수를 다 쓴 경우도 401 로 와요. 열쇠 문제보다 먼저 살펴요 (11/13: "API 키가 맞지 않아요"로 잘못 알려 주던 것)
-    if st == 'quota_exceeded' or r.status_code == 402 or 'quota' in msg.lower() or 'credits remaining' in msg.lower():
+    if st in ('quota_exceeded', 'insufficient_credits') or 'quota' in low or 'credits remaining' in low or 'enough credits' in low:
         return 'ElevenLabs 글자 수를 다 썼어요. ElevenLabs 요금제를 올리거나 다음 달 충전일까지 기다린 뒤 다시 만들기를 눌러 주세요. 대본은 그대로 있어요.'
-    if r.status_code == 401 or st in ('invalid_api_key', 'missing_permissions'):
+    # 11/29 원장님 모임: 새로 만든 키가 "맞지 않거나 권한이 없어요"로만 나와서 무엇을 고칠지 몰랐어요. 경우를 나눠 알려요
+    if st in ('missing_permissions', 'insufficient_permissions') or 'permission' in low:
+        return ('ElevenLabs API 키에 권한이 빠져 있어요. elevenlabs.io → Developers → API Keys → 이 키의 ··· → Edit 에서 '
+                'Text to Speech 는 Access, Voices 는 Read 로 바꾸고 Save Changes 를 눌러 주세요 '
+                f'(맨 위 Restrict Key 를 끄면 모두 허용돼요). ({msg[:120]})')
+    if st == 'detected_unusual_activity' or 'unusual activity' in low or 'free tier' in low:
+        return ('ElevenLabs 가 무료 요금제 사용을 막았어요. 여럿이 쓰는 학원 인터넷이나 VPN 에서 자주 생겨요. '
+                f'Starter 이상 유료 요금제로 바꾸면 풀려요. ({msg[:120]})')
+    if r.status_code == 402 or st in ('payment_required', 'subscription_required', 'paid_plan_required', 'voice_access_denied', 'model_access_denied', 'feature_not_available') or 'library voice' in low:
+        return f'이 목소리나 모델은 ElevenLabs 유료 요금제에서만 쓸 수 있어요. 요금제를 올리거나 다른 목소리를 골라 주세요. ({msg[:120]})'
+    if st == 'invalid_api_key' or 'invalid api key' in low or 'invalid_api_key' in low:
+        return 'ElevenLabs API 키가 맞지 않아요. 키(sk_ 로 시작)를 앞뒤 빈칸 없이 끝까지 다시 붙여 넣어 주세요. 키는 만들 때 한 번만 보여서, 놓쳤으면 새로 만들어요.'
+    if r.status_code == 401:
         return f'API 키가 맞지 않거나 권한이 없어요 ({msg[:160]})'
     if st in ('voice_not_found',) or r.status_code == 404:
         return '목소리를 찾지 못했어요. 설정에서 목소리를 다시 골라 주세요.'
