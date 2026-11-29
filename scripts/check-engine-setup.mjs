@@ -4,7 +4,7 @@
 // - 공개판에는 share/ 폴더가 없어서 이 검사는 건너뛰어요
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const share = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'share');
 const src = join(share, 'engine_setup.ps1');
@@ -12,7 +12,8 @@ if (!existsSync(src)) {
   console.log('공용 엔진 설치 파일 검사: 원본 저장소가 아니라 건너뛰어요');
   process.exit(0);
 }
-const { buildBat } = await import(join(share, 'make-engine-setup.mjs'));
+// 윈도우에서는 C:\… 경로를 그대로 import 하면 안 돼서 file:// 주소로 바꿔요 (GPT PR679)
+const { buildBat } = await import(pathToFileURL(join(share, 'make-engine-setup.mjs')).href);
 const want = buildBat(readFileSync(src, 'utf8'));
 const have = readFileSync(join(share, 'IvyEngine-Setup.bat'), 'utf8');
 const fails = [];
