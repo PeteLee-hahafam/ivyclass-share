@@ -5,6 +5,7 @@ import { handleStudent, canSeeLecture } from './api_student.js';
 import { handleEngine, engineAuth, voiceOf } from './api_engine.js';
 import { handleBankAdmin, handleBankStudent } from './api_bank.js';
 import { handleMockBank } from './api_mockbank.js';
+import { handleSharePack } from './api_sharepack.js';
 import { handleQBank } from './api_qbank.js';
 import { rollGrades } from './graderoll.js';
 import { handleLtPublic, handleLtAdmin } from './api_lt.js';
@@ -296,6 +297,12 @@ async function route(request, env) {
       requireOwner(user);
       const rb = await handleBackup(request, env, path.slice('/api/admin/backup'.length), 'web', user.name);
       if (rb) return rb;
+    }
+    // 다른 학원에 자료 나눠 주기 (단어 꾸러미, 기출 자료 파일)도 원장님만 받아요 (api_sharepack.js)
+    if (path.startsWith('/api/admin/share-pack/')) {
+      requireOwner(user);
+      const rs = await handleSharePack(request, env, path);
+      if (rs) return rs;
     }
     const r = (path.startsWith('/api/admin/flags') ? await handleFlagsAdmin(request, env, path, user) : null) || (await handleBooks(request, env, path, user)) || (await handleIdiom(request, env, path, user)) || (await handleAdmin(request, env, path, user)) || (await handleBankAdmin(request, env, path, user)) || (await handleQBank(request, env, path)) || (await handleMockBank(request, env, path)) || (await handleExamAdmin(request, env, path)) || (await handleNotesAdmin(request, env, path)) || (await handleTeachers(request, env, path, user)) || (await handleLtAdmin(request, env, path)) || (await handleListenAdmin(request, env, path)) || (await handleFocusAdmin(request, env, path)) || (await handleGrammarClassAdmin(request, env, path, user)) || (await handleGrammarAdmin(request, env, path, user)) || (await handleReportAdmin(request, env, path, user)) || (await handlePlanAdmin(request, env, path, user)) || (await handleVoca(request, env, path, user)) || (await handleHomework(request, env, path, user));
     if (r) return r;

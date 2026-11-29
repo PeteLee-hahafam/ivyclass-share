@@ -4871,6 +4871,97 @@ async function downloadBackup(onProgress) {
   await api('/api/admin/backup/done', { method: 'POST', body: { rows, bytes: blob.size } }).catch(() => {});
   return { name, rows, bytes: blob.size };
 }
+// 다른 학원에 자료 나눠 주기 (11/29 형님: 아이비 보카마스터 2.0 과 모의고사 자료를 원장님들께. 단어는 2.0 자료만)
+// 받은 학원은 반 → 단어의 '자료 꾸러미 올리기'와 새 강의 → 기출 문제 은행의 '기출 자료 파일 넣기'로 그대로 넣어요. 학생 기록은 넣지 않아요
+function saveFile(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const dayStamp = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+async function ccJson(name) {
+  const r = await fetch(`/media/voca/cc/${name}`, { credentials: 'same-origin', cache: 'no-store' });
+  if (!r.ok) throw new Error(r.status === 404 ? '이 강의실에 단어 자료 꾸러미가 아직 없어요.' : '단어 자료를 받지 못했어요. 다시 해 주세요.');
+  return r.json();
+}
+// 아이비 보카마스터 2.0 세트만: 세트 목록(index.json)과 카드 묶음(pNN.json)에서 2.0 세트만 남겨요. 자료 고침(fix/main)과 2.0 예문 세트 문서도 함께
+async function vocaV2Pack(onStep) {
+  const { isV2 } = await import('./voca/ivybook.js');
+  onStep('세트 목록을 읽는 중');
+  const idx = await ccJson('index.json');
+  const sets = (idx.sets || []).filter((x) => isV2(x.id));
+  if (!sets.length) throw new Error('아이비 보카마스터 2.0 세트를 찾지 못했어요.');
+  const want = new Set(sets.map((x) => x.id));
+  const ps = [...new Set(sets.map((x) => x.p))].sort((a, b) => a - b);
+  const files = { 'index.json': { ...idx, sets } };
+  let cards = 0;
+  for (let i = 0; i < ps.length; i++) {
+    onStep(`카드 묶음 읽는 중 (${i + 1}/${ps.length})`);
+    const name = `p${String(ps[i]).padStart(2, '0')}.json`;
+    const arr = (await ccJson(name)).filter((x) => want.has(x.id));
+    files[name] = arr;
+    cards += arr.length;
+  }
+  onStep('고친 뜻과 예문을 읽는 중');
+  const { docs: all } = await api('/api/admin/share-pack/voca-docs');
+  const docs = {};
+  for (const [path, d] of Object.entries(all || {})) if (path === 'fix/main' || want.has(path.slice(5))) docs[path] = d;
+  onStep('파일로 묶는 중');
+  let blob = new Blob([JSON.stringify({ ivy_voca_pack: 1, what: '아이비 보카마스터 2.0', at: Math.floor(Date.now() / 1000), files, docs })], { type: 'application/json' });
+  blob = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  const name = `ivy-voca-data-v2-${dayStamp()}.json.gz`;
+  saveFile(blob, name);
+  return `${name} (세트 ${sets.length}개, ${fmtBytes(blob.size)})`;
+}
+async function mockPack(onStep) {
+  const items = [];
+  let after = 0, total = 0;
+  for (;;) {
+    const r = await api(`/api/admin/share-pack/mock?after=${after}`);
+    if (r.total != null) total = r.total;
+    items.push(...(r.items || []));
+    onStep(`기출 문항 읽는 중 ${items.length.toLocaleString()}/${total.toLocaleString()}`);
+    if (!r.next) break;
+    after = r.next;
+  }
+  if (!items.length) throw new Error('이 강의실에 기출 자료가 아직 없어요.');
+  const blob = new Blob([JSON.stringify({ items, at: Math.floor(Date.now() / 1000) })], { type: 'application/json' });
+  const name = `ivy_mock_bank_all_${dayStamp()}.json`;
+  saveFile(blob, name);
+  return `${name} (${items.length.toLocaleString()}문항, ${fmtBytes(blob.size)})`;
+}
+function SharePack() {
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  const run = (k, fn) => async () => {
+    setBusy(k);
+    try {
+      const out = await fn(setMsg);
+      setMsg(`${out}을 내려받기 폴더에 저장했어요.`);
+    } catch (e) {
+      setMsg('');
+      toastErr(e);
+    }
+    setBusy('');
+  };
+  return html`<section class="panel"><div class="panel-h"><h2>다른 학원에 자료 나눠 주기</h2></div><div class="panel-b stack">
+    <p class="muted" style="margin:0;font-size:14px">아이비클래스를 쓰는 다른 원장님께 드릴 자료 파일을 만들어요. 학생, 반, 성적 기록은 들어가지 않아요.</p>
+    <div class="row wrap" style="gap:8px"><${Btn} icon="download" busy=${busy === 'voca'} disabled=${!!busy} onClick=${run('voca', vocaV2Pack)}>아이비 보카마스터 2.0 꾸러미</${Btn}>
+      <${Btn} icon="download" busy=${busy === 'mock'} disabled=${!!busy} onClick=${run('mock', mockPack)}>모의고사 기출 자료 파일</${Btn}></div>
+    ${msg && html`<div class="muted" style="font-size:13.5px">${msg}</div>`}
+    <ul class="bk-notes">
+      <li><b>단어</b>받은 원장님은 반 → 단어에서 <b>자료 꾸러미 파일 고르기</b>로 이 파일을 넣어요. 2.0 세트와 고친 뜻, 예문만 들어 있어요.</li>
+      <li><b>기출</b>받은 원장님은 새 강의 → 기출 문제 은행에서 <b>기출 자료 파일 넣기</b>로 이 파일을 넣어요. 해석 교정과 뽑아 둔 단어까지 들어 있어요.</li>
+      <li><b>문법</b>아이비 그래머는 학원 PC의 <b>영문법_자료실</b> 폴더를 압축해서 드려요. 받은 원장님은 문법 화면에 그 폴더 위치를 넣고 <b>올리기 시작</b>을 눌러요.</li>
+      <li><b>조심할 것</b>기출 지문은 교육청·평가원 문항이에요. GitHub 같은 공개된 곳에 올리지 말고 아는 원장님께만 따로 드려요.</li>
+    </ul>
+  </div></section>`;
+}
+
 function SettingsBackup() {
   const { data, reload } = useAsync(() => api('/api/admin/backup'), []);
   const [prog, setProg] = useState(null);
@@ -4902,6 +4993,7 @@ function SettingsBackup() {
         <div class="row wrap" style="gap:10px;align-items:center"><${Btn} kind="primary" icon="download" busy=${!!prog} onClick=${run}>지금 내려받기</${Btn}>
           ${prog ? html`<span class="muted num" style="font-size:13.5px">받는 중 ${prog.i}/${prog.n}, ${prog.rows.toLocaleString()}줄</span>` : done ? html`<span class="muted" style="font-size:13.5px">${done.name} (${done.rows.toLocaleString()}줄, ${fmtBytes(done.bytes)})을 내려받기 폴더에 저장했어요.</span>` : null}</div>
       </div></section>
+      <${SharePack} />
       <section class="panel"><div class="panel-h"><h2>알아 두실 것</h2></div><div class="panel-b">
         <ul class="bk-notes">
           <li><b>스스로 받기</b>학원 PC의 제작 엔진이 켜져 있으면 일주일에 한 번 '문서' 폴더 안 '아이비클래스 백업' 폴더에 저장해요. 받고 나면 저장한 곳이 위에 나와요. 최근 8개만 두고 오래된 것은 지워요.</li>

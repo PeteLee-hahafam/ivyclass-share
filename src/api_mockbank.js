@@ -5,6 +5,22 @@ import { HttpError, json, readJson, str, int, now, safeParse } from './util.js';
 
 const KINDS = ['hak', 'mo', 'csat'];
 
+// 모의고사 단어 (보카 → 자료 넣기 → 모의고사): 번호마다 뽑아 둔 단어. 단어 저장(PUT …/words)과 기출 자료 파일 넣기가 같이 써요
+const WORD_POS = ['v', 'n', 'a', 'ad', 'phr', ''];
+function cleanWords(list) {
+  const seen = new Set();
+  const words = [];
+  for (const w of Array.isArray(list) ? list.slice(0, 150) : []) {
+    if (!w || typeof w !== 'object') continue;
+    const en = str(w.en, 60).trim();
+    const ko = str(w.ko, 80).trim();
+    if (!en || !ko || !/[A-Za-z]/.test(en) || seen.has(en.toLowerCase())) continue;
+    seen.add(en.toLowerCase());
+    words.push({ en, pos: WORD_POS.includes(w.pos) ? w.pos : '', ko, kl: str(w.kl, 160).trim() || ko, form: str(w.form, 60).trim() || en, sen: str(w.sen, 600).trim(), tr: str(w.tr, 600).trim() });
+  }
+  return words;
+}
+
 function cleanItem(x) {
   if (!x || typeof x !== 'object') return null;
   const exam = str(x.exam, 40);
@@ -16,6 +32,8 @@ function cleanItem(x) {
     exam, grade, year, month, kind, no, no2: no2 > no && no2 <= 50 ? no2 : null,
     label: str(x.label, 80), type: str(x.type, 120), question: str(x.question, 6000), passage, plain: str(x.plain, 12000),
     answer: str(x.answer, 200), translation: str(x.translation, 12000), ref: str(x.ref, 8000),
+    // 다른 학원에서 내려받은 기출 자료 파일(설정 → 기록 백업 → 다른 학원에 자료 나눠 주기)에는 뽑아 둔 단어도 들어 있어요
+    words: cleanWords(x.words),
   };
 }
 
@@ -44,12 +62,12 @@ export async function handleMockBank(request, env, path) {
     const t = now();
     const stmts = ok.map((x) =>
       env.DB.prepare(
-        `INSERT INTO mock_items (exam, grade, year, month, kind, label, no, no2, type, question, passage, plain, answer, translation, ref, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO mock_items (exam, grade, year, month, kind, label, no, no2, type, question, passage, plain, answer, translation, ref, words, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (exam, no) DO UPDATE SET grade = excluded.grade, year = excluded.year, month = excluded.month, kind = excluded.kind, label = excluded.label,
            no2 = excluded.no2, type = excluded.type, question = excluded.question, passage = excluded.passage, plain = COALESCE(excluded.plain, mock_items.plain), answer = excluded.answer,
-           translation = excluded.translation, ref = excluded.ref, updated_at = excluded.updated_at`,
-      ).bind(x.exam, x.grade, x.year, x.month, x.kind, x.label, x.no, x.no2, x.type, x.question, x.passage, x.plain || null, x.answer, x.translation, x.ref, t),
+           translation = excluded.translation, ref = excluded.ref, words = COALESCE(excluded.words, mock_items.words), updated_at = excluded.updated_at`,
+      ).bind(x.exam, x.grade, x.year, x.month, x.kind, x.label, x.no, x.no2, x.type, x.question, x.passage, x.plain || null, x.answer, x.translation, x.ref, x.words.length ? JSON.stringify(x.words) : null, t),
     );
     for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
     return json({ ok: true, saved: ok.length, skipped: list.length - ok.length });
@@ -95,17 +113,7 @@ export async function handleMockBank(request, env, path) {
   let mm;
   if ((mm = path.match(/^\/api\/admin\/mock-bank\/(\d+)\/words$/)) && m === 'PUT') {
     const b = await readJson(request);
-    const POS = ['v', 'n', 'a', 'ad', 'phr', ''];
-    const seen = new Set();
-    const words = [];
-    for (const w of Array.isArray(b.words) ? b.words.slice(0, 150) : []) {
-      if (!w || typeof w !== 'object') continue;
-      const en = str(w.en, 60).trim();
-      const ko = str(w.ko, 80).trim();
-      if (!en || !ko || !/[A-Za-z]/.test(en) || seen.has(en.toLowerCase())) continue;
-      seen.add(en.toLowerCase());
-      words.push({ en, pos: POS.includes(w.pos) ? w.pos : '', ko, kl: str(w.kl, 160).trim() || ko, form: str(w.form, 60).trim() || en, sen: str(w.sen, 600).trim(), tr: str(w.tr, 600).trim() });
-    }
+    const words = cleanWords(b.words);
     if (!words.length) throw new HttpError(400, '저장할 단어가 없어요.');
     const r = await env.DB.prepare('UPDATE mock_items SET words = ? WHERE id = ?').bind(JSON.stringify(words), int(mm[1])).run();
     if (!r.meta.changes) throw new HttpError(404, '그 문항을 찾을 수 없어요.');

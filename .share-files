@@ -766,6 +766,7 @@ src/api_plan.js
 src/api_qbank.js
 src/api_report.js
 src/api_review.js
+src/api_sharepack.js
 src/api_student.js
 src/api_teachers.js
 src/api_voca.js
