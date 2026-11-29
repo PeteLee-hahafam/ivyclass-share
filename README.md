@@ -29,6 +29,7 @@
 
    [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/PeteLee-hahafam/ivyclass-share)
 
+   - Cloudflare 안에서 '애플리케이션 만들기 → 저장소 가져오기'로 가면 "저장소가 없다(No Git repositories)"고 나와요. 꼭 위 주황 버튼으로 들어가요.
    - **Git 계정**에서 내 GitHub 계정을 골라요. 목록에 없으면 GitHub 연결을 눌러 허용해요(저장소 범위는 All repositories). 내 GitHub에 강의실 저장소가 하나 생겨요.
    - **개인 Git 리포지토리 생성**에 체크해요. 우리 학원 저장소가 비공개로 만들어지고, 자동 업데이트는 그대로 돼요.
    - 이미 GitHub 계정이 있으면 새로 가입하지 말고 그 계정을 쓰세요. 그 계정에 `ivyclass` 저장소가 이미 있으면 저장소 이름을 `ivyclass-학원영문이름`처럼 바꿔요.
