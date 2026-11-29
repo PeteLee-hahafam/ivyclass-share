@@ -1,6 +1,6 @@
 // 강의 편집: 잘라내기, 목차, 영상 위에 그리기, 자막, AI 요약
 // 영상 파일은 그대로 두고 편집 정보만 저장해요. 학생 앱이 그 정보대로 건너뛰고, 그리고, 자막을 보여 줘요.
-import { html, useState, useEffect, useRef, api, Icon, Btn, Field, Seg, Switch, Empty, Skel, toast, toastErr, confirmBox, go, useAsync } from './ui.js';
+import { html, useState, useEffect, useRef, api, Icon, Btn, Field, Seg, Switch, Empty, Skel, toast, toastErr, confirmBox, go, useAsync, queuedText, CREDIT_WAIT_MSG } from './ui.js';
 import { Player, parseVtt, toVtt, fmtT, videoRect, drawStroke } from './player.js';
 
 const PENS = [['#e5372b', '빨간펜'], ['#2457d6', '파란펜'], ['#1e8a5a', '초록펜'], ['#1c2440', '검정'], ['#ffd400', '노랑']];
@@ -93,6 +93,7 @@ function EdLine({ dur, t, edit, pending, onSeek }) {
 
 function TaskState({ task, label }) {
   if (!task) return null;
+  if (task.status === 'queued' && queuedText(task, '') === CREDIT_WAIT_MSG) return html`<div class="notice amber"><${Icon} name="hourglass" /><div><b>${label} 차례를 기다리고 있어요.</b><div style="font-size:13px">Claude API 크레딧이 없어서 멈춰 두었어요. 충전하면 저절로 이어서 만들어요.</div></div></div>`;
   if (task.status === 'queued') return html`<div class="notice"><${Icon} name="hourglass" /><div><b>${label} 차례를 기다리고 있어요.</b><div style="font-size:13px">학원 PC의 제작 엔진이 켜져 있으면 곧 시작해요.</div></div></div>`;
   if (task.status === 'running') return html`<div class="task-run"><div class="row between" style="font-size:13.5px"><b>${task.progress_msg || `${label} 만드는 중`}</b><span class="num muted">${task.progress || 0}%</span></div><div class="hl-track"><i style=${`width:${task.progress || 0}%`}></i></div></div>`;
   if (task.status === 'failed') return html`<div class="notice rose"><${Icon} name="alert" /><div><b>${label}을 만들지 못했어요.</b><div style="font-size:13px">${task.error || ''}</div></div></div>`;

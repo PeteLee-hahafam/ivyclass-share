@@ -1,0 +1,147 @@
+/* 학습지 인쇄 (note.html): 쪽 모양은 printsheet.css 를 그대로 쓰고, 위쪽 고르기 막대와 노트 문항만 여기 있어요 */
+
+/* ------------------------------------------------------------ 화면 위쪽 막대 */
+.nt-bar .ps-bar-in b#bar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.nt-row { max-width: 210mm; margin: 0 auto; padding: 0 12px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.nt-bar button { font-family: inherit; }
+.nt-bar button:focus-visible, .nt-ck input:focus-visible + i { outline: 2px solid #f6d65b; outline-offset: 2px; }
+
+.nt-tabs { display: inline-flex; border: 1px solid rgba(255, 255, 255, 0.32); border-radius: 10px; padding: 3px; gap: 3px; }
+.nt-tabs button { height: 34px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: #e7ece6; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+.nt-tabs button[aria-selected='true'] { background: #f3f1e8; color: #1e3a2f; }
+.nt-tabs button:disabled { opacity: 0.45; cursor: default; }
+
+.nt-g { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cfd8cf; }
+.nt-g > span:first-child { font-weight: 600; }
+.nt-seg { display: inline-flex; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 8px; overflow: hidden; }
+.nt-seg button { height: 32px; padding: 0 11px; border: 0; background: transparent; color: #f3f1e8; font-size: 13.5px; font-weight: 650; cursor: pointer; }
+.nt-seg button + button { border-left: 1px solid rgba(255, 255, 255, 0.22); }
+.nt-seg button[aria-pressed='true'] { background: #f3f1e8; color: #1e3a2f; }
+
+.nt-ck { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; color: #f3f1e8; cursor: pointer; user-select: none; }
+.nt-ck input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nt-ck i { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid rgba(255, 255, 255, 0.55); display: grid; place-items: center; flex: none; }
+.nt-ck input:checked + i { background: #f3f1e8; border-color: #f3f1e8; }
+.nt-ck input:checked + i::after { content: ''; width: 9px; height: 5px; border-left: 2px solid #1e3a2f; border-bottom: 2px solid #1e3a2f; transform: translateY(-1px) rotate(-45deg); }
+.nt-ck.off { opacity: 0.45; cursor: default; }
+
+.nt-mini { height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.3); background: transparent; color: #f3f1e8; font-size: 13px; font-weight: 650; cursor: pointer; }
+
+.nt-sents { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.nt-sents > span { font-size: 13px; font-weight: 600; color: #cfd8cf; margin-right: 3px; }
+.nt-sn { min-width: 32px; height: 30px; padding: 0 6px; border-radius: 7px; border: 1px dashed rgba(255, 255, 255, 0.4); background: transparent; color: rgba(243, 241, 232, 0.62);
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+.nt-sn[aria-pressed='true'] { border: 1px solid #f3f1e8; background: #f3f1e8; color: #1e3a2f; }
+
+@media (max-width: 640px) {
+  .nt-bar { position: static; }
+  .nt-tabs { width: 100%; }
+  .nt-tabs button { flex: 1; padding: 0 6px; }
+  .nt-bar .ps-bar-in .ps-btn { flex: 1; }
+  .nt-bar .ps-bar-in .ps-sp { display: none; }
+  .nt-bar .ps-bar-in b#bar-title { flex: 1 0 100%; }
+}
+
+/* ------------------------------------------------------------ 종이: 머리말의 점수 칸 */
+.nt-notice { align-items: flex-start; }
+.nt-notice ol { flex: 1; min-width: 0; }
+.nt-score { flex: none; align-self: flex-end; display: flex; align-items: flex-end; gap: 1.6mm; font-family: var(--sans); font-size: 8.8pt; font-weight: 700; }
+.nt-score i { display: inline-block; width: 13mm; height: 5mm; border-bottom: 0.6pt solid #000; }
+.nt-score em { font-style: normal; font-weight: 600; }
+
+/* ------------------------------------------------------------ 단어 시험: 한 줄에 한 단어 (번호, 문제, 답 쓰는 칸) */
+.vw { display: grid; grid-template-columns: 7.2mm minmax(0, 1fr) minmax(0, 1.08fr); min-height: 10mm; border-bottom: 0.45pt solid #8c8c8c; break-inside: avoid; }
+.vw.rel { grid-template-columns: 7.2mm minmax(0, 1fr) 11mm minmax(0, 0.92fr); }
+.vw .n { align-self: center; font-family: var(--sans); font-weight: 800; font-size: 8.8pt; }
+.vw .w { align-self: center; padding: 1.3mm 2mm 1.3mm 0; font-size: 10.4pt; line-height: 1.3; overflow-wrap: anywhere; }
+.vw .w.ko { font-family: var(--kr); font-size: 9.3pt; font-weight: 500; line-height: 1.42; }
+.vw .tg { align-self: center; justify-self: start; font-family: var(--sans); font-size: 7.4pt; font-weight: 700; border: 0.5pt solid #000; padding: 0 1.2mm; line-height: 1.55; white-space: nowrap; }
+.vw .a { position: relative; border-left: 0.45pt solid #b4b4b4; }
+.vw .a .fl { position: absolute; left: 2.2mm; bottom: 1.7mm; font-size: 10.4pt; color: #3d3d3d; }
+
+/* 단어 목록 영역 머리: 줄이 바로 이어지게. 단 맨 위에서 이어지는 줄은 위에도 선을 그어 표처럼 */
+.sec.vs { margin-bottom: 0.8mm; }
+.col > .vw:first-child { border-top: 0.45pt solid #8c8c8c; }
+.col > .kw:first-child { border-top: 0.4pt dotted #8c8c8c; }
+
+/* 단어 시험 정답 */
+.kw { display: grid; grid-template-columns: 7.2mm minmax(0, 0.9fr) minmax(0, 1.1fr); column-gap: 2mm; padding: 1.1mm 0 1.2mm; border-bottom: 0.4pt dotted #8c8c8c; font-size: 9.2pt; line-height: 1.4; break-inside: avoid; }
+.kw .n { font-family: var(--sans); font-weight: 800; font-size: 8.4pt; }
+.kw .w { overflow-wrap: anywhere; }
+.kw .a { font-family: var(--kr); font-weight: 700; overflow-wrap: anywhere; }
+.kw .a.en { font-family: var(--serif); }
+.kw .a small { display: block; font-family: var(--sans); font-weight: 500; font-size: 7.6pt; color: var(--mid); }
+
+/* ------------------------------------------------------------ 해석 시험, 영작: 문장 하나에 쓰는 줄 */
+.ts { position: relative; padding-left: 8.4mm; margin-bottom: 5.4mm; }
+.ts .no { position: absolute; left: 0; top: 0.1mm; font-family: var(--sans); font-weight: 800; font-size: 11pt; line-height: 1.5; }
+.ts .en { font-size: 11pt; line-height: 1.58; }
+.ts .ko { font-family: var(--kr); font-size: 10.5pt; font-weight: 500; line-height: 1.62; }
+.sl { font-family: var(--sans); font-weight: 400; color: #4a4a4a; margin: 0 1.3mm; }
+/* 판서식 구문 표시 (해석 시험 노트): 아래 이름표와 위 세모 자리를 두려고 줄 간격을 넓혀요 */
+.en.sx { line-height: 2.7; }
+.tk .en.sx { line-height: 2.5; }
+.sx .mk { position: relative; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sx .mk.u { border-bottom: 0.95pt solid var(--c); padding-bottom: 0.2pt; }
+.sx .mk.c { border: 0.95pt solid var(--c); border-radius: 1em; padding: 0.4pt 0.32em; margin: 0 0.06em; }
+.sx .mk.b { border: 0.9pt solid var(--c); border-radius: 0.42em; padding: 0.4pt 0.24em; margin: 0 0.04em; }
+.sx .mk.t { padding: 0.62em 0.42em 0.06em; margin: 0 0.04em; background-repeat: no-repeat; background-size: 100% 100%; background-position: center bottom; }
+.sx .mk .pb { font-style: normal; font-family: var(--sans); font-weight: 600; color: var(--c); margin: 0 0.08em; }
+.sx .mk[data-l]::after { content: attr(data-l); position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 0.5pt; font-family: var(--sans); font-size: 6.2pt; font-weight: 700; line-height: 1; color: var(--c); white-space: nowrap; }
+.wl { height: 9.8mm; border-bottom: 0.5pt solid #8f8f8f; }
+.wl:first-of-type { margin-top: 0.4mm; }
+.bk { display: flex; align-items: baseline; gap: 2.2mm; margin: 1.6mm 0 0.4mm; }
+.bk > b { flex: none; font-family: var(--sans); font-weight: 700; font-size: 8.4pt; }
+.bk > div { min-width: 0; font-size: 10pt; line-height: 1.5; }
+.bk .cp { display: inline-block; border: 0.5pt solid #000; padding: 0 1.6mm; margin: 0.45mm 1.3mm 0.45mm 0; line-height: 1.55; }
+.bk .wd { white-space: nowrap; }
+
+/* 해석과 영작 정답 */
+.tk { position: relative; padding-left: 8.4mm; margin-bottom: 3.6mm; font-size: 9.2pt; line-height: 1.5; }
+.tk .no { position: absolute; left: 0; top: 0; font-family: var(--sans); font-weight: 800; font-size: 10.5pt; line-height: 1.4; }
+.tk .en { font-size: 9.8pt; }
+.tk .en.b { font-weight: 600; font-size: 10.2pt; }
+.tk .ln { display: flex; gap: 2mm; margin-top: 0.5mm; }
+.tk .ln b { flex: none; font-family: var(--sans); font-weight: 700; font-size: 7.4pt; background: var(--fill); padding: 0 1.3mm; height: 4.4mm; line-height: 4.4mm; margin-top: 0.4mm; }
+.tk .ln span { font-family: var(--kr); }
+.tk .ln.mute span { color: var(--mid); }
+
+/* ------------------------------------------------------------ 필기용 강의노트: 판서를 따라 적을 수 있게 줄 간격과 낱말 사이를 넓게 */
+.who td.f { padding: 0 2.4mm; font-family: var(--sans); font-size: 10pt; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rh .nm i { font-style: normal; font-weight: 700; padding-left: 1mm; }
+.bs { margin-bottom: 3.4mm; }
+.bs .bh { font-family: var(--sans); font-weight: 800; font-size: 9.4pt; margin-bottom: 0.6mm; }
+.bs .bl { position: relative; padding-left: 8.4mm; }
+.bs .no { position: absolute; left: 0; top: 0; font-family: var(--sans); font-weight: 800; font-size: 11pt; line-height: 12.4mm; }
+.bs .en { font-size: 12.6pt; line-height: 12.4mm; word-spacing: 1.1mm; }
+.bt { display: flex; align-items: flex-start; gap: 2.2mm; padding-left: 8.4mm; }
+.bt > b { flex: none; margin-top: 4.6mm; font-family: var(--sans); font-weight: 700; font-size: 7.4pt; background: var(--fill); padding: 0 1.3mm; height: 4.4mm; line-height: 4.4mm; }
+.bt > div { flex: 1; min-width: 0; }
+.bt .wl { height: 9mm; border-bottom: 0.5pt dashed #8f8f8f; }
+.bt .wl:first-of-type { margin-top: 0; }
+
+/* 내용 정리, 메모, 변형 포인트: 칸 이름과 쓰는 줄 */
+.bx { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 2.8mm; margin-bottom: 5mm; }
+.bx > b { align-self: end; min-width: 9mm; padding-bottom: 1.2mm; font-family: var(--sans); font-weight: 700; font-size: 8.6pt; white-space: nowrap; }
+.bx > i { height: 9.4mm; border-bottom: 0.5pt solid #8f8f8f; }
+.bx.nl { grid-template-columns: minmax(0, 1fr); }
+.bx.nl > b { display: none; }
+
+/* 메모와 변형 포인트: 나란히 두 칸 */
+.b2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 7mm; margin-bottom: 5mm; }
+.b2 .bx { margin-bottom: 0; }
+
+/* 글의 흐름: 단계 상자와 화살표 */
+.bf { display: flex; align-items: stretch; gap: 1.4mm; margin-bottom: 5mm; }
+.bf .fb { flex: 1 1 0; min-width: 0; height: 25mm; border: 0.6pt solid #000; padding: 1.2mm 1.8mm; }
+.bf .fb.hot { border-width: 1.5pt; }
+.bf .fb b { display: block; font-family: var(--sans); font-weight: 800; font-size: 8.6pt; line-height: 1.4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bf .ar { flex: none; align-self: center; width: 3.4mm; height: 3.4mm; fill: none; stroke: #000; stroke-width: 1.2; }
+
+/* 핵심 단어: 두 줄로 나란히 (번호, 단어, 뜻 쓰는 칸) */
+.bvx { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 6mm; margin-bottom: 5mm; }
+.bvx .vi { display: grid; grid-template-columns: 6.6mm minmax(0, 1fr) minmax(0, 1.15fr); min-height: 10mm; border-bottom: 0.45pt solid #8c8c8c; }
+.bvx .vi:nth-child(-n + 2) { border-top: 0.45pt solid #8c8c8c; }
+.bvx .n { align-self: center; font-family: var(--sans); font-weight: 800; font-size: 8.6pt; }
+.bvx .w { align-self: center; padding: 1.2mm 2mm 1.2mm 0; font-size: 10.4pt; line-height: 1.3; overflow-wrap: anywhere; }
+.bvx .a { border-left: 0.45pt solid #b4b4b4; }

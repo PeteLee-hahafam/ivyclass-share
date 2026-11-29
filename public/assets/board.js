@@ -12,7 +12,9 @@ const ICON = {
   flow: '<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M9 6h4a2 2 0 0 1 2 2v7"/><path d="m12 12 3 3 3-3"/>',
   voc: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   exam: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  q: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
 };
+const CIRCLED = ['①', '②', '③', '④', '⑤'];
 // 판서 펜 (끝이 그리는 자리에 와요). 색은 --pen-c
 const PEN_SVG = `<svg viewBox="0 0 90 120" width="90" height="120" aria-hidden="true"><g transform="rotate(32 8 112)">
 <path d="M8 112 L2.5 100 H13.5 Z" style="fill:var(--pen-c,#e0362c)"/>
@@ -31,15 +33,17 @@ export function cleanSay(text) {
     .trim();
 }
 
-export const VIEW_LABEL = { intro: '인사', summary: '내용 정리', sentence: '문장', flow: '글의 흐름', memo: '메모', vocab: '핵심 어휘', exam: '변형 포인트', review: '마무리' };
+export const VIEW_LABEL = { intro: '인사', summary: '내용 정리', sentence: '문장', flow: '글의 흐름', memo: '메모', vocab: '핵심 어휘', exam: '변형 포인트', review: '마무리', question: '문제' };
 
 // ------------------------------------------------------------ 판서 스타일 (설정 → 판서 스타일)
 // 규칙 버전 2: 괄호 안은 사선만, 문장 뒤 분사구문, 의문문, 도치. 버전 3: 수식어 괄호.
-// 버전 4: 해석 기준, 동그라미는 동사만(조동사·사이 부사까지 한 덩어리), 접속부사·문두 전명구 괄호, 병렬 세모, 긴 주어 뒤 사선, 소제목 (서버 util.js 와 같아야 해요)
+// 버전 4: 해석 기준, 동그라미는 동사만(조동사·사이 부사까지 한 덩어리), 접속부사·문두 전명구 괄호, 병렬 세모, 긴 주어 뒤 사선, 소제목
+// 버전 5: 유도부사 there·here 괄호, of(소유·동격)는 앞 명사와 한 덩어리, 2형식 사이 부사(not just)도 한 동그라미 (서버 util.js 와 같아야 해요)
+// 버전 6: 사선은 괄호 안에서만(긴 주어 뒤 사선 없앰), 괄호 안이 길면 쉼표 바로 뒤 사선, of(소유·동격) 앞에서 끊지 않기, 문장 뒤 ~ing 분사구문은 이름표 'V처럼'
 const RULES_ADDED = {
   2: [
     "- 괄호 안에는 밑줄·동그라미 같은 표시 없이 사선만 쓴다. 사선은 긴 명사절·형용사절·부사절에서만, 절의 주어+동사(또는 주어+동사+목적어)까지 읽은 뒤 수식어가 시작되는 곳처럼 자연스럽게 쉬어 읽는 곳에만 긋는다",
-    "- 문장 뒤에 나오는 분사구문은 괄호로 묶지 않고 분사를 동사처럼 동그라미. 앞 문장에 이어 '그리고' 또는 '그래서'를 붙여 해석한다",
+    "- 문장 뒤에 나오는 분사구문은 괄호로 묶지 않는다. ~ing 분사는 동그라미 치고 이름표는 V 대신 'V처럼'(동사처럼 해석), p.p. 분사는 동그라미에 V'. 앞 문장에 이어 '그리고' 또는 '그래서'를 붙여 해석한다",
     "- 의문문은 의문사를 괄호, 앞에 나오는 be동사·조동사는 주어와 함께 밑줄(주어가 길면 괄호)로 주어임을 분명히 하고 '은/는/이/가'를 붙여 해석한다. 주어 뒤에 오는 말은 품사와 상관없이 동사처럼 동그라미 치고 '~니?/~까?'를 붙여 해석한다",
     "- 도치 구문은 맨 앞으로 나온 말을 괄호, 나머지는 의문문처럼 앞의 be동사·조동사와 주어를 함께 밑줄, 주어 뒤에 오는 말은 동사처럼 동그라미",
   ],
@@ -47,19 +51,28 @@ const RULES_ADDED = {
   4: [
     "- 판서는 해석 기준: 읽고 해석하는 덩어리대로 표시한다",
     "- 동그라미는 동사(해석할 때 '~다', '~니?'가 붙는 말)에만 친다. 접속부사(however, therefore 등)는 괄호",
-    "- 주절의 주어가 길면 주어가 끝나고 동사가 시작되는 곳, 읽을 때 쉬는 곳에 사선",
+    "- 사선은 괄호 안에서만 긋는다. 주어가 길어도 동사 앞에는 사선을 긋지 않는다",
     "- 소제목은 문장에 붙어 있어도 떼어서 그 문단 위에 따로 쓴다",
   ],
+  5: [
+    "- There is/are, Here is처럼 문장을 이끄는 there·here(유도부사)는 괄호. 뒤의 동사는 동그라미, 동사 뒤의 진짜 주어는 밑줄 ('~이 있다'로 해석)",
+    "- of가 '~의'(소유)나 '~라는'(동격)으로 앞 명사에 붙으면 of구를 따로 괄호 치지 않고 앞 명사와 함께 한 덩어리로 묶는다 (예: (the legs of the desk))",
+  ],
+  6: [
+    "- 괄호 안이 길어서 쉼표에서 쉬어 읽을 때는 쉼표 바로 뒤에 사선",
+    "- 소유격이나 동격의 of 앞에서는 사선으로 끊지 않고 앞 명사와 이어서 읽는다",
+  ],
 };
-export const RULES_V = 4;
+export const RULES_V = 6;
 const VERB_RULE = "- 동사는 조동사와 사이에 낀 부사까지 한 동그라미 (예: will also search). 현재완료·과거완료도 have, has, had부터 p.p.까지 한 동그라미 (예: has already finished). 시제와 태(수동태)도 해석 기준으로 함께 묶는다";
 const FRONT_RULE = "- 문장 맨 앞에 나오는 부사는 단어·구·절 모두 괄호. For example, In addition 같은 전명구도 부사구라서 통째로 괄호";
 const CONJ_RULE = "- 등위접속사는 문장과 문장을 이을 때 세모. 뒤에 주어 없이 동사가 와서 병렬로 이어질 때도 세모";
+const SC_RULE = "- 2형식은 해석 기준('~다')이라 보어가 3단어까지면 동사와 보어를 함께 동그라미, 3단어가 넘으면 동사는 동그라미, 보어는 괄호. 동사와 보어 사이의 부사(not, just 등)도 그 동그라미 안에 넣고 따로 괄호 치지 않는다 (예: are not just decorations)";
 export const BASE_RULES = [
   RULES_ADDED[4][0],
   "- 주어·목적어·목적격 보어는 밑줄",
   VERB_RULE,
-  "- 2형식은 해석 기준('~다')이라 보어가 3단어까지면 동사와 보어를 함께 동그라미, 3단어가 넘으면 동사는 동그라미, 보어는 괄호",
+  SC_RULE,
   "- 주어·목적어는 3단어 이상이면 구로 보고 괄호",
   "- 동명사구, to부정사구, 분사구는 괄호",
   FRONT_RULE,
@@ -68,11 +81,14 @@ export const BASE_RULES = [
   ...RULES_ADDED[2],
   ...RULES_ADDED[3],
   ...RULES_ADDED[4].slice(1),
+  ...RULES_ADDED[5],
+  ...RULES_ADDED[6],
 ].join('\n');
 // 예전 기본 규칙 줄을 새 규칙으로 바꿔요 (선생님이 손댄 다른 줄은 그대로)
 const OLD_RULE_LINES = [
   ["- 주어·목적어·보어는 밑줄", "- 주어·목적어·목적격 보어는 밑줄"],
-  ["- 2형식은 '~다'로 해석하니까 동사와 보어를 함께 동그라미. 단, 보어가 3단어 이상이면 동사는 동그라미, 보어는 따로 표시", "- 2형식은 해석 기준('~다')이라 보어가 3단어까지면 동사와 보어를 함께 동그라미, 3단어가 넘으면 동사는 동그라미, 보어는 괄호"],
+  ["- 2형식은 '~다'로 해석하니까 동사와 보어를 함께 동그라미. 단, 보어가 3단어 이상이면 동사는 동그라미, 보어는 따로 표시", SC_RULE],
+  ["- 2형식은 해석 기준('~다')이라 보어가 3단어까지면 동사와 보어를 함께 동그라미, 3단어가 넘으면 동사는 동그라미, 보어는 괄호", SC_RULE],
   ["- 주어·목적어·보어라도 3단어 이상이면 구로 보고 괄호", "- 주어·목적어는 3단어 이상이면 구로 보고 괄호"],
   ["- 끊어 읽기 사선(/)은 긴 명사절·형용사절·부사절의 괄호 안에서만 쓴다. 의미 단위마다 끊지 말고, 절의 주어+동사(또는 주어+동사+목적어)까지 읽은 뒤 수식어가 시작되는 곳처럼 자연스럽게 쉬어 읽는 곳에만 긋는다", "- 괄호 안에는 밑줄·동그라미 같은 표시 없이 사선만 쓴다. 사선은 긴 명사절·형용사절·부사절에서만, 절의 주어+동사(또는 주어+동사+목적어)까지 읽은 뒤 수식어가 시작되는 곳처럼 자연스럽게 쉬어 읽는 곳에만 긋는다"],
   ["- 동사는 시제와 태(조동사·수동태 포함)까지 해석 기준으로 동그라미", VERB_RULE],
@@ -80,6 +96,8 @@ const OLD_RULE_LINES = [
   ["- 등위접속사는 문장과 문장을 이을 때만 세모", CONJ_RULE],
   ["- 의문문은 의문사를 괄호, be동사·조동사 뒤의 주어는 밑줄(길면 괄호)로 주어임을 분명히 하고 '은/는/이/가'를 붙여 해석한다. 주어 뒤에 오는 말은 품사와 상관없이 동사처럼 동그라미 치고 '~니?/~까?'를 붙여 해석한다", RULES_ADDED[2][2]],
   ["- 도치 구문은 맨 앞으로 나온 말을 괄호, 나머지는 의문문처럼 주어는 밑줄, 주어 뒤에 오는 말은 동사처럼 동그라미", RULES_ADDED[2][3]],
+  ["- 문장 뒤에 나오는 분사구문은 괄호로 묶지 않고 분사를 동사처럼 동그라미. 앞 문장에 이어 '그리고' 또는 '그래서'를 붙여 해석한다", RULES_ADDED[2][1]],
+  ["- 주절의 주어가 길면 주어가 끝나고 동사가 시작되는 곳, 읽을 때 쉬는 곳에 사선", RULES_ADDED[4][2]],
 ];
 // v: 규칙을 저장할 때의 규칙 버전. 그 뒤에 새로 생긴 기본 규칙은 한 번만 더해요(선생님이 지운 줄은 다시 넣지 않아요)
 export function migrateRules(text, v) {
@@ -117,7 +135,7 @@ export const DEFAULT_STYLE = {
 export const STYLE_PRESETS = {
   base: { label: '기본 판서', style: {} },
   sample: { label: '샘플 영상처럼', style: { modifier: 'box', verb_mark: 'under', conj_mark: 'circle', long_paren: false } },
-  paren2: { label: '구 ( ) · 절 [ ]', style: { modifier: 'paren2' } },
+  paren2: { label: '구 ( ), 절 [ ]', style: { modifier: 'paren2' } },
   pen: { label: '펜 손글씨', style: { hand: 'pen', colors: { subject: '#1d4fd8', verb: '#d92d20', modifier: '#0f8a4a', connector: '#d97706', note: '#d92d20', highlight: '#fde68a', accent: '#111827' } } },
   calm: { label: '차분한 색', style: { colors: { subject: '#3b5b92', verb: '#b4443a', modifier: '#4c7a5b', connector: '#a8742b', note: '#b4443a', highlight: '#f4e3a1', accent: '#334155' } } },
 };
@@ -126,7 +144,12 @@ const HANDS = {
   pen: { family: "'Nanum Pen Script', 'Gaegu', sans-serif", load: '"Nanum Pen Script"', weight: 400, size: 32, row: 37 },
   print: { family: "'Pretendard Variable', Pretendard, sans-serif", load: '"Pretendard Variable"', weight: 600, size: 23, row: 27 },
 };
-const KO_LABELS = { S: '주', V: '동', O: '목', C: '보', 'O.C': '목보', OC: '목보', 'S.C': '주보', SC: '주보', 'I.O': '간목', IO: '간목', 'D.O': '직목', DO: '직목', 가S: '가주', 진S: '진주', 가O: '가목', 진O: '진목', "S'": "주'", "V'": "동'", "O'": "목'", "C'": "보'" };
+// 문장 뒤 ~ing 분사구문: 예전 대본의 이름표 V' 는 'V처럼'으로 보여 줘요 (판서 규칙 6). p.p. 분사구문은 V' 그대로
+const ingLab = (m) => {
+  const lab = String(m.label || '').trim();
+  return lab === "V'" && m._on !== 'ko' && /\b[A-Za-z]+ing\b/.test(String(m.text || '')) ? 'V처럼' : lab;
+};
+const KO_LABELS = { 'V처럼': '동사처럼', S: '주', V: '동', O: '목', C: '보', 'O.C': '목보', OC: '목보', 'S.C': '주보', SC: '주보', 'I.O': '간목', IO: '간목', 'D.O': '직목', DO: '직목', 가S: '가주', 진S: '진주', 가O: '가목', 진O: '진목', "S'": "주'", "V'": "동'", "O'": "목'", "C'": "보'" };
 const hexOk = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 export function normalizeStyle(input) {
   const x = input && typeof input === 'object' ? input : {};
@@ -166,6 +189,8 @@ const AUX = new Set([
 ]);
 const MID_ADV = new Set(['not', 'never', 'also', 'always', 'still', 'even', 'just', 'already', 'often', 'sometimes', 'usually', 'ever', 'only', 'soon', 'now', 'then', 'once', 'yet', 'further', 'almost', 'nearly', 'rather', 'quite', 'all', 'both', 'each', 'no', 'longer']);
 const SC_LAB = /^(C|S\.?C)'?$/;
+// 2형식 동사와 보어 사이에 낄 수 있는 부사 (MID_ADV 와 -ly 말고 더)
+const SC_ADV = new Set(['really', 'simply', 'merely', 'truly', 'actually', 'very', 'so', 'too', 'pretty', 'much', 'far', 'perhaps', 'indeed', 'hardly', 'barely', 'certainly', 'surely', 'probably', 'definitely', 'mostly', 'mainly', 'largely', 'partly', 'entirely', 'completely', 'totally', 'nothing', 'more', 'less', 'most', 'least']);
 const CORE_LAB = /^(S|O|C|O\.?C|S\.?C|I\.?O|D\.?O|가S|진S|가O|진O)'?$/;
 const wordsOf = (t) => String(t || '').trim().split(/\s+/).filter(Boolean).length;
 const lowW = (w) => String(w || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z']/g, '');
@@ -245,6 +270,50 @@ export function joinChunks(s) {
   return merged;
 }
 
+// ------------------------------------------------------------ 유도부사 there·here (판서 규칙 5)
+// There is/are, There seems to be, Here comes … 의 there·here 는 괄호(이름표 '유도부사')로 그려요.
+// - 동사 표시가 There 부터 시작하면(There is) 동사는 is 만 동그라미, There 는 따로 괄호
+// - There 만 밑줄·동그라미로 왔으면 괄호로 바꿔요
+// - 표시가 없고 바로 뒤 말이 동사로 표시돼 있으면 괄호를 더해요 (그 동사와 같은 때 나타나요)
+// 다른 표시 안에 들어 있는 there(over there, People there …)는 건드리지 않아요
+const INTRO_NEXT = /^(is|are|was|were|be|been|isn't|aren't|wasn't|weren't|seems?|seemed|appears?|appeared|remains?|remained|exists?|existed|lies|lay|stands?|stood|comes?|came|goes?|went|used|will|would|can|could|may|might|must|should|has|have|had|hasn't|haven't|hadn't|won't|wouldn't|can't|couldn't|cannot)$/i;
+export function introAdverbs(s) {
+  const en = s.marks.filter((m) => m._on !== 'ko' && m._r);
+  const added = [];
+  let k = 0;
+  for (const mt of s.en.matchAll(/\b(there|here)\b(?=(\s+)([A-Za-z’']+))/gi)) {
+    const t = { s: mt.index, e: mt.index + mt[1].length };
+    const nextAt = t.e + mt[2].length;
+    const nextW = mt[3].replace(/’/g, "'");
+    const cover = en.filter((m) => m._r.s <= t.s && t.e <= m._r.e);
+    const exact = cover.find((m) => m._r.s === t.s && m._r.e === t.e);
+    if (exact) {
+      // There 만 따로 표시돼 있으면 괄호로 (이미 괄호면 그대로)
+      if ((exact.type || 'under') !== 'box' && (INTRO_NEXT.test(nextW) || /유도/.test(String(exact.label || '')))) {
+        exact.type = 'box';
+        exact.label = '유도부사';
+      }
+      continue;
+    }
+    if (!INTRO_NEXT.test(nextW)) continue;
+    const verbFrom = cover.find((m) => isVerbLab(m) && m._r.s === t.s && m._r.e > nextAt);
+    if (cover.length && !verbFrom) continue; // 다른 덩어리 안의 there
+    let withId = null;
+    if (verbFrom) {
+      verbFrom._r = { s: nextAt, e: verbFrom._r.e };
+      withId = verbFrom.id;
+    } else {
+      const v = en.find((m) => isVerbLab(m) && m._r.s === nextAt);
+      if (!v) continue;
+      withId = v.id;
+    }
+    const m = { id: `${s.n}~intro${++k}`, type: 'box', text: mt[1], label: '유도부사', _r: t, _on: 'en', _auto: true, _with: withId };
+    s.marks.push(m);
+    added.push(m);
+  }
+  return added;
+}
+
 // ------------------------------------------------------------ 2형식: 동사와 보어 한 동그라미
 // 동사(V) 바로 뒤 주격 보어(C)가 3단어까지면 동사와 보어를 한 동그라미로 묶어요 ('~다'로 해석하니까).
 // 3단어가 넘으면 묶지 않고, 보어는 괄호가 돼요. 목적격 보어(O.C)나 사이에 목적어가 있으면 묶지 않아요.
@@ -263,7 +332,10 @@ export function scPairs(s, style) {
     }
     if (!c || wordsOf(rangeText(s, c)) > 3) continue;
     const gap = s.en.slice(v._r.e, c._r.s);
-    if (wordsOf(gap) > 2 || /[,;:.!?"“”()]/.test(gap)) continue;
+    // 사이에 낀 말은 2단어까지, 모두 부사(not, just, only, really …)면 3단어까지 (are not just decorations)
+    const gapWords = gap.trim().split(/\s+/).filter(Boolean);
+    const advOnly = gapWords.every((w) => MID_ADV.has(lowW(w)) || SC_ADV.has(lowW(w)) || /^[a-z]+ly$/.test(lowW(w)));
+    if (gapWords.length > (advOnly ? 3 : 2) || /[,;:.!?"“”()]/.test(gap)) continue;
     if (en.some((x) => x !== v && x !== c && x._r.s < c._r.s && x._r.e > v._r.e && CORE_LAB.test(labOf(x)))) continue;
     pairOf.set(v.id, { s: v._r.s, e: c._r.e });
     inPair.add(c.id);
@@ -271,19 +343,148 @@ export function scPairs(s, style) {
   return { pairOf, inPair };
 }
 
+// 해석 줄도 영어와 같은 덩어리, 같은 모양으로 표시해요 (영어는 동그라미인데 해석은 괄호이면 설명이 어긋나니까요).
+// 영어 표시(밑줄, 동그라미, 괄호)가 직독직해 덩어리 하나 또는 이어진 몇 덩어리와 맞아떨어지면, 그 덩어리의 우리말이 해석 문장에 놓인 자리를 찾아요.
+// 돌려주는 것: { map: Map(영어 표시 id → { s, e } 해석 문장 글자 위치), drop: Set(가려야 할 해석 줄 표시 id) }
+// 덩어리의 우리말이 해석 문장에 그대로 없으면(말 차례가 달라 떨어져 있으면) 그 덩어리는 표시하지 않아요. 틀리게 긋는 것보다 안 긋는 쪽이 나아요.
+const KO_TRIM = /[\s.,!?;:'"“”‘’()]/;
+export function mirrorKo(s, style) {
+  const map = new Map();
+  const drop = new Set();
+  if (!s.ko || !s.en) return { map, drop };
+  const letters = (t) => String(t).replace(/[^\p{L}\p{N}]/gu, '').length;
+  const trim = (text, a, b) => {
+    while (a < b && KO_TRIM.test(text[a])) a++;
+    while (b > a && KO_TRIM.test(text[b - 1])) b--;
+    return { s: a, e: b };
+  };
+  const SHAPES = ['under', 'circle', 'box'];
+  const dropSame = (taken) => {
+    // 해석 줄에 따로 온 표시(낱말 뜻 강조)가 위 자리와 거의 같은 자리면 그리지 않아요 (같은 말에 모양이 둘이 되니까요)
+    for (const m of s.marks) {
+      // 형광펜은 밑줄, 동그라미, 괄호와 같이 있어도 되니 그대로 둬요 (낱말 뜻 강조)
+      if (m._on !== 'ko' || !m._r || kindOf(m, style) === 'hl') continue;
+      const t = taken.find((x) => m._r.s < x.e && x.s < m._r.e);
+      if (t && Math.min(m._r.e, t.e) - Math.max(m._r.s, t.s) >= (t.e - t.s) * 0.6) drop.add(m.id);
+    }
+  };
+  // 표시에 at 이 적힌 문장(1.12.0 엔진부터): at 은 그 표시의 말이 해석 문장에서 차지하는 자리를 글자 그대로 적은 토막이에요.
+  // 이 문장은 덩어리로 짐작하지 않고 at 만 믿어요. at 이 빈칸이거나 해석 문장에 없으면 그 표시는 해석 줄에 그리지 않아요.
+  if (s.marks.some((m) => m._on !== 'ko' && typeof m.at === 'string')) {
+    const { pairOf, inPair } = scPairs(s, style);
+    // 세모(등위접속사)도 at 이 있으면 해석 줄의 그 말(그리고, 하지만 …)에 세모를 그려요 (11/22 원장님: 동사와 접속사를 나눠 표시)
+    const cand = s.marks.filter((m) => m._on !== 'ko' && m._r && (SHAPES.includes(m.type || 'under') || m.type === 'triangle')).sort((a, b) => a._r.s - b._r.s);
+    const used = [];
+    const pos = new Map();
+    for (const m of cand) {
+      const kt = typeof m.at === 'string' ? m.at.replace(/\s+/g, ' ').trim().replace(/[.,!?]+$/, '') : '';
+      if (!kt) continue;
+      // 같은 말이 두 번 나오면 영어에서 먼저 나온 표시가 앞자리를 가져요
+      let k = s.ko.indexOf(kt);
+      while (k >= 0 && used.some((u) => k < u.e && u.s < k + kt.length)) k = s.ko.indexOf(kt, k + 1);
+      if (k < 0) continue;
+      const kr = trim(s.ko, k, k + kt.length);
+      if (kr.e <= kr.s) continue;
+      used.push(kr);
+      pos.set(m.id, kr);
+    }
+    const taken = [];
+    for (const m of cand) {
+      if (inPair.has(m.id)) continue;
+      let kr = pos.get(m.id);
+      const pr = pairOf.get(m.id);
+      if (pr) {
+        // 동사와 보어가 한 동그라미인 문장: 해석에서도 둘이 붙어 있을 때만 한 동그라미로 그려요 (그의 가발 + 이었다)
+        const c = cand.find((x) => inPair.has(x.id) && x._r.e === pr.e);
+        const parts = [kr, c && pos.get(c.id)].filter(Boolean).sort((a, b) => a.s - b.s);
+        if (!parts.length) continue;
+        if (parts.length === 2 && /[^\s.,]/.test(s.ko.slice(parts[0].e, parts[1].s))) continue;
+        kr = { s: parts[0].s, e: parts[parts.length - 1].e };
+      }
+      if (!kr || taken.some((t) => kr.s < t.e && t.s < kr.e)) continue;
+      taken.push(kr);
+      map.set(m.id, kr);
+    }
+    dropSame(taken);
+    return { map, drop };
+  }
+  const chunks = Array.isArray(s.chunks) ? s.chunks : [];
+  if (!chunks.length) return { map, drop };
+  let cur = 0;
+  const used = [];
+  const C = chunks.map((c) => {
+    const en = String(c.en || '').trim();
+    if (!en) return null;
+    let i = s.en.indexOf(en, cur);
+    let len = en.length;
+    if (i < 0) {
+      const core = en.replace(/[.,!?;:]+$/, '');
+      i = core ? s.en.indexOf(core, cur) : -1;
+      len = core.length;
+    }
+    if (i < 0) return null;
+    cur = i + len;
+    const er = trim(s.en, i, i + len);
+    const kt = String(c.ko || '').trim().replace(/[.,!?]+$/, '');
+    if (!kt) return { en: er, ko: null };
+    // 같은 말이 두 번 나오면 아직 안 쓴 자리를 골라요
+    let k = s.ko.indexOf(kt);
+    while (k >= 0 && used.some((u) => k < u.e && u.s < k + kt.length)) k = s.ko.indexOf(kt, k + 1);
+    if (k < 0) return { en: er, ko: null };
+    const kr = { s: k, e: k + kt.length };
+    used.push(kr);
+    return { en: er, ko: kr };
+  }).filter(Boolean);
+  const { pairOf, inPair } = scPairs(s, style);
+  const taken = [];
+  for (const m of s.marks) {
+    if (m._on === 'ko' || !m._r || inPair.has(m.id)) continue;
+    if (!SHAPES.includes(m.type || 'under')) continue;
+    const r0 = pairOf.get(m.id) || m._r;
+    const mr = trim(s.en, r0.s, r0.e);
+    const need = letters(s.en.slice(mr.s, mr.e));
+    if (!need) continue;
+    // 표시 안에 쏙 들어가는 덩어리들. 없으면 표시를 품은 덩어리 하나 (표시가 그 덩어리의 대부분일 때만)
+    let inside = C.filter((c) => c.en.s >= mr.s && c.en.e <= mr.e);
+    if (inside.length) {
+      const got = inside.reduce((a, c) => a + letters(s.en.slice(c.en.s, c.en.e)), 0);
+      if (got < need * 0.6) continue;
+    } else {
+      const host = C.find((c) => c.en.s <= mr.s && c.en.e >= mr.e);
+      if (!host || need < letters(s.en.slice(host.en.s, host.en.e)) * 0.7) continue;
+      inside = [host];
+    }
+    if (inside.some((c) => !c.ko)) continue;
+    const ks = inside.map((c) => c.ko).sort((a, b) => a.s - b.s);
+    let ok = true;
+    for (let i = 1; i < ks.length; i++) if (/[^\s.,]/.test(s.ko.slice(ks[i - 1].e, ks[i].s))) ok = false;
+    if (!ok) continue;
+    const kr = trim(s.ko, ks[0].s, ks[ks.length - 1].e);
+    if (kr.e <= kr.s || taken.some((t) => kr.s < t.e && t.s < kr.e)) continue;
+    taken.push(kr);
+    map.set(m.id, kr);
+  }
+  dropSame(taken);
+  return { map, drop };
+}
+
 // 동그라미는 동사에만: 동사가 아닌데 동그라미로 온 표시(접속부사·신호어 등)는 괄호로 그려요
 function kindOf(m, style) {
   const k = m.type || 'under';
+  // 해석 줄에 따로 온 낱말 강조(상자, 동그라미)는 형광펜으로 그려요. 동사 동그라미나 수식어 괄호와 모양이 같으면 문장 성분 표시로 보여요 (11/21 원장님: "목격자에 왜 동그라미가")
+  if (m._on === 'ko' && (k === 'box' || k === 'circle')) return 'hl';
   if (k === 'circle' && m._on !== 'ko' && style.verb_mark === 'circle' && !isVerbLab(m)) return 'box';
   return k;
 }
 const isVerbCircle = (m, style) => m._on !== 'ko' && isVerbLab(m) && ((m.type || 'under') === 'circle' || ((m.type || 'under') === 'under' && style.verb_mark === 'circle'));
 
 // 괄호 안에서는 사선만: 괄호(box, 또는 길어서 괄호가 되는 주어·목적어) 안에 들어간 밑줄·동그라미·괄호·세모는 그리지 않고,
-// 사선은 괄호 안에 있을 때와 긴 주어 뒤에만 그려요. 메모·형광펜·화살표는 괄호 안에서도 그려요.
+// 사선은 괄호 안에서만 그려요(규칙 6: 긴 주어 뒤 사선은 없어요). 메모·형광펜·화살표는 괄호 안에서도 그려요.
+// - of 바로 앞의 사선은 그리지 않아요 (소유·동격의 of 는 앞 명사와 이어 읽어요)
+// - 괄호 안이 길어서(8단어 이상) 쉼표에서 쉬어 읽는 곳은 쉼표 바로 뒤에 사선을 더해요. 쉼표 앞뒤가 3단어 이상일 때만 (Bears, cougars 같은 나열은 빼요)
 const INNER_HIDE = new Set(['under', 'circle', 'box', 'triangle']);
 function parenRules(s, style) {
-  const { inPair } = scPairs(s, style);
+  const { inPair, pairOf } = scPairs(s, style);
   const merged = s._merged || new Set();
   const parens = s.marks.filter((x) => {
     if (x._on === 'ko' || !x._r || inPair.has(x.id) || merged.has(x.id)) return false;
@@ -303,31 +504,101 @@ function parenRules(s, style) {
     if (m._on === 'ko' || !m._r || hidden.has(m.id) || isVerbCircle(m, style) || !INNER_HIDE.has(kindOf(m, style))) continue;
     if (verbs.some((v) => v._r.s <= m._r.s && m._r.e <= v._r.e)) hidden.add(m.id);
   }
+  // 2형식 한 동그라미(동사부터 보어까지) 안의 괄호·밑줄도 그리지 않아요: are (not just) decorations → 한 동그라미
+  for (const [vid, r] of pairOf) {
+    for (const m of s.marks) {
+      if (m.id === vid || m._on === 'ko' || !m._r || hidden.has(m.id) || inPair.has(m.id) || !INNER_HIDE.has(kindOf(m, style))) continue;
+      if (r.s <= m._r.s && m._r.e <= r.e) hidden.add(m.id);
+    }
+  }
   const open = parens.filter((x) => !hidden.has(x.id));
-  const slashes = new Set(s.marks.filter((m) => m.type === 'slash' && m._on !== 'ko' && m._r && open.some((x) => x._r.s < m._r.s && m._r.s < x._r.e)).map((m) => m.id));
-  // 긴 주어 뒤 사선 (읽을 때 쉬는 곳): 괄호 밖이라도, 주절 주어부터 사선까지 5단어 이상이고
-  // 사선 바로 뒤에 동사가 오면(사이 부사 2단어까지) 그려요
-  const subjSlash = new Set();
-  const live = s.marks.filter((m) => m._on !== 'ko' && m._r && !hidden.has(m.id));
-  for (const m of s.marks) {
-    if (m.type !== 'slash' || m._on === 'ko' || !m._r || slashes.has(m.id)) continue;
-    const p = m._r.s;
-    const subj = live.filter((x) => isSubj(x) && x._r.s < p).sort((a, b) => b._r.s - a._r.s)[0];
-    if (!subj || subj._r.e > p) continue;
-    const verb = live.filter((x) => isVerbLab(x) && !labOf(x).includes("'") && x._r.s >= p).sort((a, b) => a._r.s - b._r.s)[0];
-    if (!verb || live.some((x) => isVerbLab(x) && x._r.s >= subj._r.s && x._r.s < p)) continue;
-    if (wordsOf(s.en.slice(subj._r.s, p)) < 5 || wordsOf(s.en.slice(p, verb._r.s)) > 2) continue;
-    slashes.add(m.id);
-    subjSlash.add(m.id);
+  const inOpen = (p) => open.find((x) => x._r.s < p && p < x._r.e);
+  const beforeOf = (p) => /^of\b/i.test(s.en.slice(p));
+  const slashes = new Set(s.marks.filter((m) => m.type === 'slash' && m._on !== 'ko' && m._r && inOpen(m._r.s) && !beforeOf(m._r.s)).map((m) => m.id));
+  // 괄호 안 쉼표 뒤 사선 (그 괄호와 같은 단계에, 괄호 바로 뒤에 나타나요)
+  const taken = new Set(s.marks.filter((m) => m.type === 'slash' && m._r).map((m) => m._r.s));
+  let k = 0;
+  for (const x of open) {
+    const t = s.en.slice(x._r.s, x._r.e);
+    if (wordsOf(t) < 8) continue;
+    let last = x._r.s;
+    for (const c of t.matchAll(/,\s+(?=["“‘(]?[A-Za-z])/g)) {
+      const p = x._r.s + c.index + c[0].length;
+      // 쉼표 앞 덩어리(앞 쉼표부터)와 뒤가 모두 3단어 이상일 때만: 나열(wolves, and …)은 빼요
+      const seg = s.en.slice(last, x._r.s + c.index);
+      last = p;
+      if (taken.has(p) || beforeOf(p) || wordsOf(seg) < 3 || wordsOf(s.en.slice(p, x._r.e)) < 3) continue;
+      const w = /^\S+/.exec(s.en.slice(p))[0].replace(/[,.;:!?]+$/, '');
+      const m = { id: `${s.n}~cs${++k}`, type: 'slash', text: w, _r: { s: p, e: p + w.length }, _on: 'en', _auto: true, _with: x.id, _after: true };
+      s.marks.push(m);
+      slashes.add(m.id);
+      taken.add(p);
+    }
   }
   // 테두리가 있는 표시(괄호, 동그라미)의 범위: 바로 붙어 있으면 조금 띄워요
-  const { pairOf } = scPairs(s, style);
   const rims = open.map((x) => x._r);
   for (const m of s.marks) {
     if (m._on === 'ko' || !m._r || hidden.has(m.id) || inPair.has(m.id) || open.includes(m)) continue;
     if (kindOf(m, style) === 'circle' || isVerbCircle(m, style)) rims.push(pairOf.get(m.id) || m._r);
   }
-  return { hidden, slashes, subjSlash, open, rims };
+  return { hidden, slashes, open, rims };
+}
+
+// ------------------------------------------------------------ 종이에 쓰는 구문 표시 (학습지의 해석 시험 노트)
+// 판서와 똑같은 규칙(해석 덩어리, 유도부사, 2형식 한 동그라미, 3단어 이상 주어·목적어 괄호, 괄호 안에는 사선만, of 앞은 안 끊기)과
+// 선생님 판서 스타일(괄호 모양, 동사 표시, 접속사 표시, 이름표, 색)로 문장 하나의 표시를 골라요. 형광펜, 메모, 화살표는 설명용이라 빼요.
+// 돌려주는 것: [{ s, e, type, lab, color }] — type: under(밑줄), circle(동그라미), paren( ), square[ ], box(둥근 상자), triangle(세모),
+// label(2형식 동그라미 안 낱말의 이름표만), slash(그 글자 앞 사선, s = e). s, e 는 영어 문장 글자 위치
+export function marksForPrint(sent, styleIn) {
+  const style = normalizeStyle(styleIn);
+  const PAL = { blue: style.colors.subject, red: style.colors.verb, green: style.colors.modifier, orange: style.colors.connector, purple: COLORS.purple, gray: COLORS.gray, navy: style.colors.accent };
+  const s = { ...sent, en: String(sent.en || ''), ko: String(sent.ko || ''), marks: (sent.marks || []).filter((m) => m && typeof m === 'object').map((m) => ({ ...m })) };
+  for (const m of s.marks) {
+    m._on = m.on === 'ko' ? 'ko' : 'en';
+    m._r = resolveRange(m._on === 'ko' ? s.ko : s.en, m.text, m.occ);
+  }
+  s._merged = joinChunks(s);
+  introAdverbs(s);
+  const pr = parenRules(s, style);
+  const { pairOf, inPair } = scPairs(s, style);
+  const labelOf = (raw, isVerb, isCore) => {
+    const show = style.labels === 'none' && (isVerb || isCore) ? '' : raw;
+    return style.labels === 'ko' && KO_LABELS[show] ? KO_LABELS[show] : show;
+  };
+  const out = [];
+  for (const m of s.marks) {
+    if (m._on === 'ko' || !m._r) continue;
+    if (m.type === 'slash') {
+      if (pr.slashes.has(m.id)) out.push({ s: m._r.s, e: m._r.s, type: 'slash', lab: '', color: PAL.gray });
+      continue;
+    }
+    if (pr.hidden.has(m.id)) continue;
+    let type = kindOf(m, style);
+    if (!['under', 'circle', 'box', 'triangle'].includes(type)) continue;
+    const rawLab = ingLab(m);
+    const isVerb = /^V/.test(rawLab);
+    const isCore = CORE_LAB.test(rawLab);
+    if (type === 'under' && isVerb && style.verb_mark === 'circle') type = 'circle';
+    else if (inPair.has(m.id)) type = 'label';
+    else if (type === 'under' && isCore && style.long_paren && coreWords(s, m) >= (SC_LAB.test(rawLab) && style.sc_circle ? 4 : 3)) type = 'box';
+    if (type === 'triangle') {
+      if (style.conj_mark === 'none') continue;
+      if (style.conj_mark === 'circle') type = 'circle';
+    }
+    const color = PAL[COLORS[m.color] ? m.color : isVerb ? 'red' : isCore ? 'blue' : type === 'box' ? 'green' : type === 'circle' || type === 'triangle' ? 'orange' : 'blue'];
+    const lab = labelOf(rawLab, isVerb, isCore);
+    if (type === 'box' && (style.modifier === 'paren' || style.modifier === 'paren2')) type = style.modifier === 'paren2' && /절|clause/i.test(rawLab) ? 'square' : 'paren';
+    const pair = pairOf.get(m.id);
+    if (pair) {
+      // 2형식: 동사부터 보어까지 한 동그라미, 이름표는 동사와 보어 밑에 따로
+      out.push({ s: pair.s, e: pair.e, type: 'circle', lab: '', color });
+      if (lab) out.push({ s: m._r.s, e: m._r.e, type: 'label', lab, color });
+      continue;
+    }
+    if (type === 'label' && !lab) continue;
+    out.push({ s: m._r.s, e: m._r.e, type, lab, color });
+  }
+  return out.sort((a, b) => a.s - b.s || b.e - a.e);
 }
 
 // ------------------------------------------------------------ 데이터 다듬기
@@ -341,6 +612,11 @@ export function normalizeScript(input) {
     ko: clean(x.ko),
     // 소제목: 이 문장 위에 따로 써요 (지문에 붙어 있던 제목)
     ...(clean(x.heading) ? { heading: clean(x.heading) } : {}),
+    // 끊어 읽기 덩어리 (1.6.0 엔진부터): 해석 시험 노트와 영작 노트에 써요
+    ...(Array.isArray(x.chunks) && x.chunks.length ? { chunks: x.chunks.filter((c) => c && clean(c.en)).map((c) => ({ en: clean(c.en), ko: clean(c.ko) })) } : {}),
+    // 대화문의 말한 사람, 문법 문제 풀이에서 이 문장이 푸는 문제 (1.7.0 엔진부터)
+    ...(clean(x.speaker) ? { speaker: clean(x.speaker) } : {}),
+    ...(clean(x.q) ? { q: clean(x.q) } : {}),
     marks: (x.marks || []).filter(Boolean).map((m) => ({ ...m, id: String(m.id || `auto${++auto}`) })),
   }));
   const items = (arr, f) => (arr || []).filter(Boolean).map((x, i) => ({ ...f(x), id: String(x.id || `${f.name}${i + 1}`) }));
@@ -355,9 +631,29 @@ export function normalizeScript(input) {
       const words = (v) => (Array.isArray(v) ? v.map(clean).filter(Boolean).slice(0, 3) : []);
       return { en: clean(x.en), ko: clean(x.ko), syn: words(x.syn), ant: words(x.ant) };
     }),
+    // 단어 시험 노트용 단어와 숙어 (1.6.0 엔진부터, 예전 대본은 빈 목록)
+    words: (Array.isArray(s.words) ? s.words : []).filter((x) => x && clean(x.en) && clean(x.ko)).map((x) => {
+      const ws = (v) => (Array.isArray(v) ? v.map(clean).filter(Boolean).slice(0, 2) : []);
+      return { en: clean(x.en), ko: clean(x.ko), syn: ws(x.syn), ant: ws(x.ant), ...(Number(x.n) ? { n: Number(x.n) } : {}) };
+    }),
     // 변형 포인트: 이 지문이 시험에서 어떻게 변형돼 나올지 (1.4.0 엔진부터)
     exam: items(s.exam, function exam(x) { return { k: clean(x.k), text: clean(x.text), n: clean(x.n) }; }),
     flow: items(s.flow, function flow(x) { return { k: clean(x.k), text: clean(x.text), n: clean(x.n), hot: !!x.hot }; }),
+    // 강의 종류마다 바뀐 상자 이름 { memo, sum, flow, voc, exam } (1.7.0 엔진부터)
+    labels: s.labels && typeof s.labels === 'object' ? Object.fromEntries(Object.entries(s.labels).map(([k, v]) => [k, clean(v)]).filter(([, v]) => v)) : {},
+    // 문제 상자: 발문, 아래 글, 선택지, 정답 번호(answer) 또는 정답 글(answer_text) (1.7.0 엔진부터)
+    questions: (Array.isArray(s.questions) ? s.questions : []).filter((q) => q && clean(q.q)).map((q, i) => ({
+      id: String(q.id || `q${i + 1}`),
+      no: clean(q.no),
+      k: clean(q.k),
+      q: clean(q.q),
+      stem: String(q.stem || '').split('\n').map(clean).filter(Boolean).join('\n'),
+      choices: (Array.isArray(q.choices) ? q.choices : []).map(clean).filter(Boolean).slice(0, 5),
+      answer: Number(q.answer) || 0,
+      answer_text: clean(q.answer_text),
+      why: clean(q.why),
+      n: clean(q.n),
+    })),
     steps: (s.steps || []).filter(Boolean).map((st) => ({ ...st, view: st.view || 'sentence', say: String(st.say || ''), show: (st.show || []).map(String) })),
   };
 }
@@ -564,12 +860,63 @@ export function mountBoard(host, input, opts = {}) {
   el('span', { class: 'ac', text: opts.academy || '' }, head);
   el('h1', { class: 'bd-title', text: script.title || '' }, paper);
 
+  const L = script.labels || {};
+  const qBoxes = new Map(); // 문제 id -> 상자
+  const buildQ = (q) => {
+    const box = el('div', { class: 'bd-box bd-q', 'data-q': q.id }, paper);
+    const h = el('h4', {}, box);
+    h.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON.q}</svg>`;
+    h.appendChild(document.createTextNode(q.no ? `${q.no}번` : '문제'));
+    if (q.k) el('span', { class: 'bd-qk', text: q.k }, h);
+    const head = el('div', { class: 'bd-row bd-qq' }, box);
+    el('span', { class: 'tx', text: q.q }, head);
+    rows.set(q.id, [head]);
+    if (q.stem) {
+      const st = el('div', { class: 'bd-row bd-qs', lang: 'en' }, box);
+      el('span', { class: 'tx', text: q.stem }, st);
+      rows.set(`${q.id}s`, [st]);
+    }
+    if (q.choices.length) {
+      const list = el('div', { class: 'bd-qc' }, box);
+      q.choices.forEach((c, i) => {
+        const li = el('div', { class: 'bd-row', lang: 'en' }, list);
+        el('span', { class: 'no', text: CIRCLED[i] }, li);
+        el('span', { class: 'tx', text: c }, li);
+        rows.set(`${q.id}c${i + 1}`, [li]);
+        // 오답 지우기(줄 긋기)와 정답 동그라미는 대본이 정한 단계에 나타나요
+        marks.set(`${q.id}x${i + 1}`, [(t) => li.classList.toggle('x', t > 0)]);
+        if (q.answer === i + 1) marks.set(`${q.id}a`, [(t) => li.classList.toggle('ans', t > 0)]);
+      });
+    }
+    if (q.answer_text) {
+      const r = el('div', { class: 'bd-row bd-qa' }, box);
+      el('span', { class: 'tx', text: `정답: ${q.answer_text}` }, r);
+      rows.set(`${q.id}a`, [r]);
+    }
+    qBoxes.set(q.id, box);
+  };
+  const qAt = new Map(); // 문장 번호 -> 그 문장 앞에 둘 문제들
+  const qLater = [];
+  for (const q of script.questions) {
+    const first = script.sentences.find((x) => x.q === q.id);
+    if (first) qAt.set(first.n, [...(qAt.get(first.n) || []), q]);
+    else if (script.kind === 'hs_mock') buildQ(q);
+    else qLater.push(q);
+  }
+
+  // 대화문 이름표 칸 너비: 가장 긴 이름에 맞춰요 (A, B 는 번호처럼 좁게, 긴 이름은 170px 까지)
+  const nameW = (t) => [...t].reduce((a, c) => a + (/[가-힣ㄱ-ㅎ]/.test(c) ? 19 : /[A-Z]/.test(c) ? 13 : 10.5), 0);
+  const spkW = Math.max(0, ...script.sentences.map((x) => (x.speaker ? nameW(x.speaker) : 0)));
+  if (spkW) paper.style.setProperty('--spk-col', `${Math.round(Math.min(170, Math.max(70, spkW + 32 + 20)))}px`);
+
   const sentEls = new Map();
   const lines = []; // { sent, which, spans, body }
   for (const s of script.sentences) {
-    const blk = el('div', { class: 'bd-sent', 'data-n': s.n }, paper);
+    for (const q of qAt.get(s.n) || []) buildQ(q);
+    const blk = el('div', { class: `bd-sent${s.speaker ? ' has-spk' : ''}`, 'data-n': s.n }, paper);
     if (s.heading) el('div', { class: 'bd-subhead', lang: 'en', text: s.heading }, blk);
-    el('div', { class: 'bd-no', text: String(s.n) }, blk);
+    // 대화문은 번호 자리에 말한 사람 이름표를 써요
+    el('div', { class: 'bd-no', text: s.speaker || String(s.n) }, blk);
     const body = el('div', { class: 'bd-body' }, blk);
     const back = sv('svg', { class: 'bd-svg back' }, body);
     const en = el('div', { class: 'bd-en', lang: 'en' }, body);
@@ -589,16 +936,20 @@ export function mountBoard(host, input, opts = {}) {
     }
     // 해석 덩어리: 조동사·사이 부사까지 한 동그라미, 의문문의 앞 조동사는 주어와 함께
     s._merged = joinChunks(s);
+    // 유도부사 there·here 는 괄호 (동사 표시에서 떼거나 괄호를 더해요)
+    introAdverbs(s);
+    // 해석 줄도 영어와 같은 덩어리로 표시해요
+    s._ko = mirrorKo(s, style);
     for (const m of s.marks) {
       if (m._r) ranges[m._on].push(m._r);
       if (m._r2) ranges[m._on].push(m._r2);
     }
+    for (const r of s._ko.map.values()) ranges.ko.push(r);
     const enSpans = fillTokens(en, s.en, ranges.en);
     const koSpans = fillTokens(ko, s.ko, ranges.ko);
     // 사선 자리는 조금 띄워서 괄호와 겹치지 않게 해요
     const pr = parenRules(s, style);
     s._slash = pr.slashes;
-    s._subjSlash = pr.subjSlash;
     s._hide = pr.hidden;
     // 닫는 괄호·동그라미 바로 뒤에 붙은 쉼표·마침표·물음표는 조금 띄워서 테두리에 가리지 않게 해요
     for (const r of pr.rims) {
@@ -606,12 +957,36 @@ export function mountBoard(host, input, opts = {}) {
       const sp = enSpans.find((y) => +y.dataset.s === r.e);
       if (sp) sp.classList.add('pn-gap');
     }
+    // 해석 줄 표시의 앞뒤, 그리고 바로 뒤의 문장부호도 조금 띄워요
+    for (const r of s._ko.map.values()) {
+      const a = koSpans.find((y) => +y.dataset.s === r.s);
+      if (a && r.s > 0) a.classList.add('ko-gap');
+      const b = koSpans.find((y) => +y.dataset.s >= r.e);
+      if (b) b.classList.add(/[^\s]/.test(s.ko.charAt(r.e)) ? 'pn-gap' : 'ko-gap');
+    }
+    // 해석 줄의 세모는 글자보다 넓게 그려져요: 앞뒤를 더 띄워요
+    if (style.conj_mark === 'triangle') {
+      for (const m of s.marks) {
+        if (m.type !== 'triangle' || m._on === 'ko' || !s._ko.map.has(m.id)) continue;
+        const r = s._ko.map.get(m.id);
+        const a = koSpans.find((y) => +y.dataset.s === r.s);
+        const b = koSpans.find((y) => +y.dataset.s >= r.e);
+        if (a) a.classList.add('ktr-gap');
+        if (b) b.classList.add('ktr-gap2');
+      }
+    }
     // 동그라미·괄호 테두리가 앞뒤 낱말에 닿지 않게 살짝 띄워요
     for (const r of pr.rims) {
       const a = enSpans.find((y) => +y.dataset.s === r.s);
       if (a && r.s > 0 && /\s/.test(s.en.charAt(r.s - 1))) a.classList.add('rm-gap');
       const b = enSpans.find((y) => +y.dataset.s >= r.e);
       if (b && /^\s+$/.test(s.en.slice(r.e, +b.dataset.s))) b.classList.add('rm-gap');
+    }
+    // 축약형(I’m): 주어 I 와 동사 ’m 은 붙어 있어서, 동그라미가 주어 글자를 덮지 않게 사이를 띄워요
+    for (const r of pr.rims) {
+      if (r.s <= 0 || !/[A-Za-z]/.test(s.en.charAt(r.s - 1)) || !/[’']/.test(s.en.charAt(r.s))) continue;
+      const a = enSpans.find((y) => +y.dataset.s === r.s);
+      if (a) a.classList.add('cl-gap');
     }
     // 괄호·동그라미가 빈칸 하나(또는 쉼표 + 빈칸)를 사이에 두고 붙어 있으면 뒤쪽을 조금 띄워요
     for (const b of pr.rims) {
@@ -632,8 +1007,7 @@ export function mountBoard(host, input, opts = {}) {
     for (const m of s.marks) {
       if (!s._slash.has(m.id)) continue;
       const sp = enSpans.find((x) => +x.dataset.s === m._r.s);
-      // 긴 주어 뒤 사선은 바로 뒤 동그라미·괄호와 겹치지 않게 더 띄워요
-      if (sp) sp.classList.add(s._subjSlash.has(m.id) ? 'sl-gap2' : 'sl-gap');
+      if (sp) sp.classList.add('sl-gap');
     }
     sentEls.set(s.n, { blk, body, back, front, en, ko, enSpans, koSpans, s });
     if (style.ko === 'step') {
@@ -641,6 +1015,9 @@ export function mountBoard(host, input, opts = {}) {
       rows.set(`ko-${s.n}`, [ko]);
     }
   }
+
+  // 지문 다음에 푸는 문제 (수능형 변형 등)
+  for (const q of qLater) buildQ(q);
 
   // 메모 → 내용 정리 → 핵심 단어 순서로 아래에 붙여요
   const boxEls = {};
@@ -662,8 +1039,8 @@ export function mountBoard(host, input, opts = {}) {
     el('span', { class: 'tx', text }, r);
     return r;
   };
-  addBox('memo', 'bd-memo', '메모', script.memo, (it, p) => textRow(`bd-row ${it.tone !== 'red' ? it.tone : ''}`, it.text, p));
-  addBox('sum', 'bd-sum', '내용 정리', script.summary, (it, p) => textRow('bd-row', it.k ? `${it.k}: ${it.v}` : it.v, p));
+  addBox('memo', 'bd-memo', L.memo || '메모', script.memo, (it, p) => textRow(`bd-row ${it.tone !== 'red' ? it.tone : ''}`, it.text, p));
+  addBox('sum', 'bd-sum', L.sum || '내용 정리', script.summary, (it, p) => textRow('bd-row', it.k ? `${it.k}: ${it.v}` : it.v, p));
   // 글의 흐름: 단계 상자를 화살표로 이어 그려요
   const flowNodes = [];
   let flowWrap = null;
@@ -672,7 +1049,7 @@ export function mountBoard(host, input, opts = {}) {
     const box = el('div', { class: 'bd-box bd-flow' }, paper);
     const h = el('h4', {}, box);
     h.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON.flow}</svg>`;
-    h.appendChild(document.createTextNode('글의 흐름'));
+    h.appendChild(document.createTextNode(L.flow || '글의 흐름'));
     flowWrap = el('div', { class: 'bd-fwrap', style: `--cols:${Math.min(4, script.flow.length)}` }, box);
     flowSvg = sv('svg', { class: 'bd-svg front' }, flowWrap);
     script.flow.forEach((it, i) => {
@@ -685,7 +1062,7 @@ export function mountBoard(host, input, opts = {}) {
     });
     boxEls.flow = box;
   }
-  addBox('voc', 'bd-voc', '핵심 단어·구문', script.vocab, (it, p) => {
+  addBox('voc', 'bd-voc', L.voc || '핵심 단어·구문', script.vocab, (it, p) => {
     const r = el('div', { class: 'bd-row' }, p);
     el('span', { class: 'w', text: it.en }, r);
     const m = el('span', { class: 'm' }, r);
@@ -701,7 +1078,7 @@ export function mountBoard(host, input, opts = {}) {
     if (g) g.classList.add('one', 'wide');
   }
   // 변형 포인트: 유형 이름표, 무엇을 묻는지, 문장 번호
-  addBox('exam', 'bd-exam', '변형 포인트', script.exam, (it, p) => {
+  addBox('exam', 'bd-exam', L.exam || '변형 포인트', script.exam, (it, p) => {
     const r = el('div', { class: 'bd-row' }, p);
     el('span', it.k ? { class: 'k', text: it.k } : { class: 'k0' }, r); // 유형이 없어도 자리는 지켜요
     el('span', { class: 'tx', text: it.text }, r);
@@ -720,6 +1097,12 @@ export function mountBoard(host, input, opts = {}) {
     if (opts.logo) {
       water = el('div', { class: 'bd-water' }, view);
       el('img', { alt: '' }, water);
+    }
+    // 자막 자리 (11/22, 원장님 '그래 써'): opts.capSafe 를 켜면 화면 아래 띠를 자막 자리로 비워 둬요. 판서는 그 위에서 끝나고 자막은 띠 안에 들어가요.
+    // 글씨 크기와 카메라 위치는 그대로예요. 엔진 1.12.2 부터 자막을 쓰는 강의에 켜요. 켜지 않으면 (예전 엔진, 미리보기) 예전과 똑같아요
+    if (opts.capSafe) {
+      view.classList.add('bd-capsafe');
+      el('div', { class: 'bd-capzone' }, view);
     }
     cap = el('div', { class: 'bd-cap' }, view);
   } else if (opts.logo) {
@@ -888,16 +1271,55 @@ export function mountBoard(host, input, opts = {}) {
       const notes = [];
       const off = offsetIn(body, cam);
       const { pairOf, inPair } = scPairs(s, style);
+      // 해석 줄 표시는 영어 표시를 그릴 때 같이 나타나요 (설명하기 전에 해석 줄에 먼저 그려져 있으면 안 되니까요).
+      // 해석을 차례로 보여 줄 때는 해석 줄이 떠오를 때까지 같이 가려져 있어요
+      const kgBack = sv('g', {}, back);
+      const kgFront = sv('g', {}, front);
+      if (style.ko === 'step') {
+        kgBack.classList.add('mk-fade');
+        kgFront.classList.add('mk-fade');
+        rows.set(`ko-${s.n}`, [E.ko, kgBack, kgFront]);
+      }
+      const koShape = (type, segs, c) => {
+        const made = [];
+        const line = (d, w) => made.push(sv('path', { d, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, kgFront));
+        if (type === 'under') {
+          for (const g of segs) line(`M${g.l} ${g.b + 1}H${g.r}`, 2.8);
+        } else if (type === 'triangle') {
+          // 해석 줄의 접속사(그리고, 하지만 …)에도 영어와 같은 세모
+          const g = segs[0];
+          const cx = (g.l + g.r) / 2;
+          const half = (g.r - g.l) / 2 + 20;
+          line(`M${cx - half} ${g.b + 5}L${cx} ${g.t - 20}L${cx + half} ${g.b + 5}Z`, 2.2);
+        } else if (type === 'box' && (style.modifier === 'paren' || style.modifier === 'paren2')) {
+          segs.forEach((g, k) => {
+            const top = g.t - 1;
+            const bot = g.b + 1;
+            const mid = (top + bot) / 2;
+            if (k === 0) line(`M${g.l + 1} ${top}Q${g.l - 9} ${mid} ${g.l + 1} ${bot}`, 2.3);
+            if (k === segs.length - 1) line(`M${g.r - 1} ${top}Q${g.r + 9} ${mid} ${g.r - 1} ${bot}`, 2.3);
+          });
+        } else if (type === 'box' || type === 'circle') {
+          for (const g of segs) {
+            const pad = type === 'circle' ? 7 : 6;
+            const h = g.b - g.t + 4;
+            if (type === 'box' && style.fill) made.push(sv('path', { d: rrect(g.l - pad, g.t - 2, g.r - g.l + pad * 2, h, 9), fill: rgba(c, 0.065), stroke: 'none' }, kgBack));
+            line(rrect(g.l - pad, g.t - 2, g.r - g.l + pad * 2, h, type === 'circle' ? h / 2 : 9), 2.2);
+          }
+        }
+        return made;
+      };
       for (const m of s.marks) {
         if (m.type === 'slash' && m._on !== 'ko' && !(s._slash && s._slash.has(m.id))) continue;
         if (s._hide && s._hide.has(m.id)) continue;
+        if (s._ko && s._ko.drop.has(m.id)) continue;
         const spans = m._on === 'ko' ? koSpans : enSpans;
         const own = geom(spans, m._r, body);
         const pair = pairOf.get(m.id);
         const segs = pair ? geom(spans, pair, body) : own;
         if (!segs.length) continue;
         let type = kindOf(m, style);
-        const rawLab = String(m.label || '').trim();
+        const rawLab = ingLab(m);
         const isVerb = /^V/.test(rawLab);
         const isCore = CORE_LAB.test(rawLab);
         const nWords = coreWords(s, m);
@@ -940,6 +1362,14 @@ export function mountBoard(host, input, opts = {}) {
           node.classList.add('mk-fade');
           fades.push({ node, from, to });
         };
+        // 영어 표시와 같은 모양을 해석 줄의 같은 자리에도 그려요. 영어 표시를 다 그릴 즈음 떠올라요
+        if (m._on !== 'ko' && s._ko && s._ko.map.has(m.id) && ['under', 'circle', 'box'].includes(type)) {
+          const ks = geom(koSpans, s._ko.map.get(m.id), body);
+          if (ks.length) for (const node of koShape(type, ks, c)) addFade(node, 0.55, 1);
+        } else if (m._on !== 'ko' && type === 'triangle' && s._ko && s._ko.map.has(m.id)) {
+          const ks = geom(koSpans, s._ko.map.get(m.id), body);
+          if (ks.length) for (const node of koShape('triangle', ks, c)) addFade(node, 0.55, 1);
+        }
         if (type === 'under') {
           for (const g of segs) addPath(`M${g.l} ${g.b + 1}H${g.r}`, 3.2);
         } else if (type === 'triangle') {
@@ -950,8 +1380,9 @@ export function mountBoard(host, input, opts = {}) {
           const apex = g.t - 20;
           const half = (g.r - g.l) / 2 + 17;
           addPath(`M${cx - half} ${base}L${cx} ${apex}L${cx + half} ${base}Z`, 2.4);
-        } else if (type === 'box' && (style.modifier === 'paren' || style.modifier === 'paren2')) {
+        } else if (type === 'box' && m._on !== 'ko' && (style.modifier === 'paren' || style.modifier === 'paren2')) {
           // 괄호형: 모두 ( ), 또는 구는 ( ) · 절은 [ ]
+          // 해석 줄의 낱말 뜻 강조는 괄호가 아니라 둥근 상자로 그려요 (괄호는 덩어리 표시라서요)
           const square = style.modifier === 'paren2' && /절|clause/i.test(rawLab);
           segs.forEach((g, k) => {
             const top = g.t - 2;
@@ -981,8 +1412,7 @@ export function mountBoard(host, input, opts = {}) {
           }
         } else if (type === 'slash') {
           const g = segs[0];
-          const dx = s._subjSlash && s._subjSlash.has(m.id) ? 13 : 0;
-          addPath(`M${g.l - 3 - dx} ${g.t + 1}L${g.l - 14 - dx} ${g.b}`, 2.8);
+          addPath(`M${g.l - 3} ${g.t + 1}L${g.l - 14} ${g.b}`, 2.8);
         } else if (type === 'arrow') {
           const segs2 = geom(spans, m._r2, body);
           if (segs2.length) {
@@ -1180,6 +1610,22 @@ export function mountBoard(host, input, opts = {}) {
   // ------------------------------------------------------------ 언제 무엇이 나타나는지
   const revealAt = new Map();
   steps.forEach((st, i) => st.show.forEach((id) => !revealAt.has(id) && revealAt.set(id, i)));
+  for (const s of script.sentences) {
+    for (const m of s.marks) {
+      if (!m._with || revealAt.has(m.id) || !revealAt.has(m._with)) continue;
+      const i = revealAt.get(m._with);
+      revealAt.set(m.id, i);
+      const show = steps[i].show;
+      const at = show.indexOf(m._with);
+      let pos = at < 0 ? show.length : at;
+      if (m._after && at >= 0) {
+        // 그 괄호 바로 뒤에, 먼저 붙인 사선들 다음에
+        pos = at + 1;
+        while (pos < show.length && String(show[pos]).startsWith(`${s.n}~cs`)) pos++;
+      }
+      show.splice(pos, 0, m.id);
+    }
+  }
   const firstStep = (f) => {
     const i = steps.findIndex(f);
     return i >= 0 ? i : Math.max(0, steps.length - 1);
@@ -1190,6 +1636,15 @@ export function mountBoard(host, input, opts = {}) {
   for (const it of script.vocab) if (!revealAt.has(it.id)) revealAt.set(it.id, firstStep((st) => st.view === 'vocab'));
   for (const it of script.flow) if (!revealAt.has(it.id)) revealAt.set(it.id, firstStep((st) => st.view === 'flow'));
   for (const it of script.exam) if (!revealAt.has(it.id)) revealAt.set(it.id, firstStep((st) => st.view === 'exam'));
+  for (const q of script.questions) {
+    const at = firstStep((st) => st.view === 'question' && (!st.q || st.q === q.id));
+    for (const id of [q.id, `${q.id}s`, ...q.choices.map((_, i) => `${q.id}c${i + 1}`)]) if (!revealAt.has(id)) revealAt.set(id, at);
+    // 정답은 말하지 않았어도 마지막 단계에 보여 줘요. 말하지 않은 오답 지우기는 그리지 않아요
+    if (!revealAt.has(`${q.id}a`)) revealAt.set(`${q.id}a`, Math.max(0, steps.length - 1));
+    q.choices.forEach((_, i) => {
+      if (!revealAt.has(`${q.id}x${i + 1}`)) marks.delete(`${q.id}x${i + 1}`);
+    });
+  }
   if (style.ko === 'step') for (const s of script.sentences) revealAt.set(`ko-${s.n}`, firstStep((st) => (st.view === 'sentence' || st.view === 'review') && Number(st.n) === s.n));
 
   const allIds = () => [...new Set([...marks.keys(), ...rows.keys(), ...script.flow.map((x) => x.id)])];
@@ -1262,6 +1717,24 @@ export function mountBoard(host, input, opts = {}) {
     state.camera = { cx: c.cx, cy: c.cy, z };
     state.scroll = c.cy - VH / 2 / z;
     cam.style.transform = `translate(${(VW / 2 - z * c.cx).toFixed(2)}px, ${(VH / 2 - z * c.cy).toFixed(2)}px) scale(${z.toFixed(4)})`;
+    capClip();
+  }
+  // 자막 자리의 위 끝(화면 아래에서 190px)에 걸친 줄은 통째로 숨겨요 (GPT 11/22: 띠 위로 글자 반쪽이 남지 않게).
+  // 지금 설명하는 문장은 숨기지 않아요. 문장은 한 덩어리로, 상자는 안의 줄마다 봐요. 자막 자리를 켠 영상에서만 해요
+  let clipUnits = null;
+  function capClip() {
+    if (!opts.capSafe || mode === 'print') return;
+    if (!clipUnits) clipUnits = [...paper.querySelectorAll('.bd-sent, .bd-box > *, .bd-box .grid > *')].filter((e) => !e.classList.contains('grid'));
+    const c = state.camera;
+    if (!c) return;
+    const lim = VH - 190;
+    const sy = (y) => VH / 2 + c.z * (y - c.cy);
+    for (const e of clipUnits) {
+      const y = offsetIn(e, cam).y;
+      const cross = sy(y - 96) < lim && sy(y + e.offsetHeight) > lim;   // 문장 위로 솟은 손글씨 메모와 괄호 끝(96px)까지 봐요
+      const focus = e.classList.contains('bd-sent') && state.spot && Number(e.dataset.n) === Number(state.spot);
+      e.classList.toggle('bd-cut', cross && !focus);   // 표시(동그라미, 괄호)는 따로 보이게 해 둔 것이 있어서, 통째로 투명하게 해요
+    }
   }
   function setScroll(y) {
     const yy = Math.max(0, Math.min(maxScroll(), y));
@@ -1313,6 +1786,11 @@ export function mountBoard(host, input, opts = {}) {
       }
       return { ...fitRect(r, 1.35), f: n };
     }
+    if (st.view === 'question' && qBoxes.size) {
+      const b = qBoxes.get(st.q) || qBoxes.values().next().value;
+      const o = offsetIn(b, cam);
+      return { ...fitRect({ x: o.x - 20, y: o.y - 20, w: b.offsetWidth + 40, h: b.offsetHeight + 40 }, 1.2), f: 0 };
+    }
     const key = { summary: 'sum', memo: 'memo', vocab: 'voc', flow: 'flow', exam: 'exam' }[st.view];
     if (key && boxEls[key]) {
       const b = boxEls[key];
@@ -1334,14 +1812,16 @@ export function mountBoard(host, input, opts = {}) {
       E.blk.style.opacity = o >= 0.999 ? '' : o.toFixed(3);
     }
     state.spot = clamp01(p) >= 1 ? b : a;
+    capClip();
   }
   const setCaption = (t) => cap && (cap.textContent = t || '');
 
   // ------------------------------------------------------------ 준비
   const ready = (async () => {
     if (document.fonts) {
-      const ko = [script.title, header, opts.academy || '', ...script.sentences.map((s) => s.ko)].join('');
-      const en = script.sentences.map((s) => s.en).join(' ');
+      const qs = script.questions.map((q) => [q.q, q.k, q.stem, ...q.choices, q.answer_text].join(' ')).join(' ');
+      const ko = [script.title, header, opts.academy || '', ...script.sentences.map((s) => s.ko), qs, ...Object.values(script.labels || {})].join('');
+      const en = [...script.sentences.map((s) => s.en), qs].join(' ');
       const loads = [
         document.fonts.load('400 31px "Noto Serif"', en || 'A'),
         document.fonts.load(`${hand.weight} ${hand.size}px ${hand.load}`, handText || '가A'),

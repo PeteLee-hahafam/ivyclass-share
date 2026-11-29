@@ -1,0 +1,356 @@
+// 아이비 보카마스터: 단어 공부 저장소 (migrations/0015_voca.sql 의 문서들)
+// - 학생 앱 단어 탭과 선생님 반 → 단어 화면(public/assets/voca/)이 문서를 통째로 읽고 써요
+// - 큰 문서(반 설정은 단어장이 수천 개면 200KB쯤)를 풀어 보지 않고 그대로 이어 붙여 보내요 (요청 한 번에 CPU 10ms)
+// - 학생은 자기 문서(u<번호>)만 쓰고, 시험 문서는 자기 기록(attempts.u<번호>)만 고쳐요
+// - 클래스카드 자료(세트 목록, 카드 묶음, 견본 자료)는 보관함 R2 voca/cc/ 에 있어요. 선생님이 반 → 단어에서 한 번 올려요
+// - Claude 가 필요한 일(예문 해석 만들기, PDF 단어 뽑기, 뜻 채우기)은 학원 PC 엔진에게 맡겨요 (tasks.kind = claude_json)
+import { HttpError, json, str, int, now, safeParse, getSettings } from './util.js';
+import { serveObject } from './media.js';
+import { vocaDay } from './homework.js';
+
+const MAX_DOC = 1800 * 1024;
+const MAX_CC = 24 * 1024 * 1024;
+const PATH = /^(c\d+\/lab|c\d+\/tests\/[A-Za-z0-9_.~-]{1,80}|u\d+|sets\/[A-Za-z0-9_.~-]{1,160}|fix\/main)$/;
+const inList = (n) => Array.from({ length: n }, () => '?').join(',');
+const cidOf = (path) => (/^c(\d+)\//.test(path) ? int(path.slice(1)) : null);
+const uidOf = (path) => (/^u\d+$/.test(path) ? int(path.slice(1)) : null);
+
+// 새로 등록한 학생(0039 users.hw_from)은 등록한 날보다 먼저 반 전체에 낸 시험을 받지 않아요. 학생마다 낸 시험에 들어 있거나 이미 본 시험은 그대로예요.
+// 시험 문서를 고르는 SQL 조건 (숫자만 넣어요). 문서는 풀지 않고 데이터베이스가 필요한 칸만 봐요
+const testSkip = (w) =>
+  w.from && w.me
+    ? ` AND NOT (json_valid(data) AND COALESCE(json_extract(data, '$.day'), 99999999) < ${int(vocaDay(w.from))} AND json_type(data, '$.per.u${int(w.me)}') IS NULL AND json_type(data, '$.attempts.u${int(w.me)}') IS NULL)`
+    : '';
+
+// 학생이 보는 반 (선생님 미리보기는 고른 학생으로)
+async function whoFor(env, user, url) {
+  if (user.role !== 'admin') return { cid: user.class_id || null, me: user.id, preview: false, admin: false, from: user.hw_from || 0 };
+  const as = int(url.searchParams.get('as'));
+  if (as) {
+    const u = await env.DB.prepare("SELECT id, class_id, hw_from FROM users WHERE id = ? AND role = 'student'").bind(as).first();
+    if (!u) throw new HttpError(404, '학생을 찾을 수 없어요.');
+    return { cid: u.class_id || null, me: u.id, preview: true, admin: true, from: u.hw_from || 0 };
+  }
+  const cid = int(url.searchParams.get('class_id'));
+  if (!cid) throw new HttpError(400, '반을 골라 주세요.');
+  return { cid, me: null, preview: false, admin: true };
+}
+
+// 강의 단어: 다 본 강의를 최근 것부터 이만큼까지
+const LEC_MAX = 40;
+const LEC_SENT_MAX = 8;
+const LEC_SENT_WORDS = 35;
+// 강의 대본의 끊어 읽기 덩어리 (11/25, IMPROVE 다음 할 일): 이때 뒤에 처음 다 본 강의부터 문장의 덩어리와 뜻을 강의에서 배운 대로 넘겨요.
+// 그 전에 다 본 강의는 예전처럼 아이비 보카가 어림해 끊어요 (autoChunks). 이미 낸 문장 시험의 조각 차례가 바뀌지 않게요.
+const LEC_CHUNK_FROM = 1795618800; // 2026-11-26 00:00 KST (올리는 날 밤, 그 전에 낸 시험과 겹치지 않게)
+// 대본 덩어리 [[영어, 뜻], ...]: 둘 이상이고, 모두 뜻이 있고, 이어 붙이면 문장과 같을 때만 (아니면 빈 배열)
+const same = (a, b) => String(a).replace(/\s+/g, ' ').trim() === String(b).replace(/\s+/g, ' ').trim();
+function lecChunks(raw, en) {
+  // 대본의 chunks 가 배열이 아니면 (숫자, 글자, 객체) 덩어리 없음으로 (GPT PR616: chunks:1 이면 강의 단어 전체가 실패했어요)
+  const v = Array.isArray(raw) ? raw : typeof raw === 'string' ? safeParse(raw, null) : null;
+  const list = (Array.isArray(v) ? v : []).filter((c) => c && typeof c === 'object');
+  const out = list.map((c) => [str(c.en, 200), str(c.ko, 200)]);
+  if (out.length < 2 || out.some(([e, k]) => !e || !k) || !same(out.map(([e]) => e).join(' '), en)) return [];
+  return out;
+}
+// 강의 대본의 단어(words, 1.6.0 엔진)와 핵심 단어(vocab)로 단어장 하나, 그 단어가 나온 문장으로 문장 하나를 만들어요.
+// 단어 모양은 견본 강의 단어(library.json)와 같아요: { en, pos, ko, kl, f, sen, tr, form, src, syn, ant }
+function lectureSets(l) {
+  const useChunks = int(l.first_done, 0) >= LEC_CHUNK_FROM;
+  const S = (safeParse(l.sents, []) || []).filter((x) => Array.isArray(x) && x[1]);
+  const byN = new Map(S.map((x) => [int(x[0], 0), x]));
+  const name = str(l.source || l.title, 80) || `강의 ${l.id}`;
+  const list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object');
+  const strs = (v) => (Array.isArray(v) ? v.map((x) => str(x, 40)).filter(Boolean).slice(0, 3) : []);
+  const words = [];
+  const used = [];
+  const seen = new Set();
+  for (const x of [...list(safeParse(l.words, [])), ...list(safeParse(l.vocab, []))]) {
+    const en = str(x.en, 60);
+    const ko = str(x.ko, 80);
+    const k = en.toLowerCase();
+    if (!en || !ko || !/[A-Za-z]/.test(en) || seen.has(k)) continue;
+    seen.add(k);
+    // 단어가 나온 문장: 대본이 적은 번호, 없으면 그 말이 든 첫 문장
+    let s = byN.get(int(x.n, 0));
+    if (!s || !String(s[1]).toLowerCase().includes(k.split(' ')[0])) s = S.find((r) => String(r[1]).toLowerCase().includes(k)) || null;
+    if (s && !used.includes(s)) used.push(s);
+    words.push({ en, pos: '', ko, kl: ko, f: 0, sen: s ? str(s[1], 600) : '', tr: s ? str(s[2], 600) : '', form: en, src: name, syn: strs(x.syn), ant: strs(x.ant) });
+    if (words.length >= 40) break;
+  }
+  const out = [];
+  if (words.length) out.push({ id: `lec${l.id}`, kind: 'lecture', name, note: '강의 단어', words });
+  const sents = used
+    .filter((s) => s[2] && String(s[1]).split(/\s+/).length <= LEC_SENT_WORDS)
+    .sort((a, b) => int(a[0], 0) - int(b[0], 0))
+    .slice(0, LEC_SENT_MAX)
+    .map((s) => {
+      const en = str(s[1], 600);
+      const chunks = useChunks ? lecChunks(s[3], en) : [];
+      return { en, ko: str(s[2], 600), src: name, ...(chunks.length ? { chunks } : {}) };
+    });
+  if (sents.length) out.push({ id: `lec${l.id}s`, kind: 'lecture', track: 's', name: `${name} 문장`, note: '강의 문장', sents });
+  return out;
+}
+
+// 문서 줄들을 JSON 글자 그대로 이어 붙여요: {"<이름>": <data>, ...}
+const obj = (rows, keyOf) => `{${rows.map((r) => `${JSON.stringify(keyOf(r))}:${r.data}`).join(',')}}`;
+
+export async function handleVoca(request, env, path, user) {
+  if (!path.startsWith('/api/voca/') && !path.startsWith('/api/admin/voca/')) return null;
+  const m = request.method;
+  const url = new URL(request.url);
+  let mm;
+
+  // ---------------------------------------------------------------- 처음 열 때 한 번에: 반 설정, 자료 고침, 단어장, 시험, 학생 기록, 명단
+  if (path === '/api/voca/state' && m === 'GET') {
+    const w = await whoFor(env, user, url);
+    if (!w.cid) return json({ cid: null, me: w.me ? `u${w.me}` : null });
+    const roster = (await env.DB.prepare("SELECT id, name FROM users WHERE role = 'student' AND active = 1 AND class_id = ? ORDER BY name").bind(w.cid).all()).results;
+    const stuPaths = w.admin && !w.preview ? roster.map((r) => `u${r.id}`) : [`u${w.me}`];
+    const qs = [
+      env.DB.prepare('SELECT path, data, updated_at FROM voca_docs WHERE path IN (?, ?)').bind(`c${w.cid}/lab`, 'fix/main'),
+      env.DB.prepare("SELECT path, data, updated_at FROM voca_docs WHERE path LIKE 'sets/%'"),
+      env.DB.prepare(`SELECT path, data, updated_at FROM voca_docs WHERE cid = ? AND path LIKE ?${testSkip(w)}`).bind(w.cid, `c${w.cid}/tests/%`),
+    ];
+    for (let i = 0; i < stuPaths.length; i += 90) {
+      const c = stuPaths.slice(i, i + 90);
+      qs.push(env.DB.prepare(`SELECT path, data, updated_at FROM voca_docs WHERE path IN (${inList(c.length)})`).bind(...c));
+    }
+    const [base, sets, tests, ...stu] = await env.DB.batch(qs);
+    const lab = base.results.find((r) => r.path === `c${w.cid}/lab`);
+    const fix = base.results.find((r) => r.path === 'fix/main');
+    const stus = stu.flatMap((r) => r.results);
+    const at = Math.max(0, ...[...base.results, ...sets.results, ...tests.results, ...stus].map((r) => r.updated_at));
+    const st = await getSettings(env);
+    const body = `{"cid":${w.cid},"me":${w.me ? `"u${w.me}"` : 'null'},"preview":${w.preview},"focus":${!!st.focus_guard && !w.admin},"at":${at || Date.now()},`
+      + `"roster":${JSON.stringify(roster.map((r) => ({ sid: `u${r.id}`, name: r.name })))},`
+      + `"lab":${lab ? lab.data : 'null'},"fix":${fix ? fix.data : 'null'},`
+      + `"sets":${obj(sets.results, (r) => r.path.slice(5))},"tests":${obj(tests.results, (r) => r.path.split('/').pop())},`
+      + `"students":${obj(stus, (r) => r.path)}}`;
+    return new Response(body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+  }
+
+  // ---------------------------------------------------------------- 강의 단어 (11/10): 반에 낸 강의를 다 본 학생에게 다음 날 그 강의의 단어와 문장이 들어가요
+  // 학생 앱이 날짜를 보고 걸러요(다 본 날보다 뒤). 여기서는 다 본 강의의 단어장, 문장과 다 본 때만 줘요.
+  // 큰 대본을 통째로 풀지 않게 데이터베이스가 단어, 핵심 단어, 문장(번호, 영어, 해석)만 꺼내요 (요청 한 번에 CPU 10ms)
+  if (path === '/api/voca/lec' && m === 'GET') {
+    const w = await whoFor(env, user, url);
+    if (!w.cid) return json({ sets: [], done: {} });
+    const rows = (
+      await env.DB.prepare(
+        `SELECT p.user_id, p.lecture_id, p.completed_at FROM progress p
+          JOIN assignments a ON a.lecture_id = p.lecture_id AND a.class_id = ?
+          JOIN users u ON u.id = p.user_id
+          WHERE p.completed_at IS NOT NULL AND ${w.me ? 'p.user_id = ?' : "u.class_id = ? AND u.role = 'student' AND u.active = 1"}
+          ORDER BY p.completed_at DESC LIMIT 2000`,
+      )
+        .bind(w.cid, w.me || w.cid)
+        .all()
+    ).results;
+    const done = {};
+    const order = [];
+    for (const r of rows) {
+      (done[`u${r.user_id}`] ||= {})[r.lecture_id] = r.completed_at;
+      if (!order.includes(r.lecture_id)) order.push(r.lecture_id);
+    }
+    const ids = order.slice(0, LEC_MAX);
+    if (!ids.length) return json({ sets: [], done });
+    const lecs = (
+      await env.DB.prepare(
+        `SELECT l.id, l.title, l.source, json_extract(l.script, '$.words') AS words, json_extract(l.script, '$.vocab') AS vocab,
+            (SELECT json_group_array(json_array(json_extract(s.value, '$.n'), json_extract(s.value, '$.en'), json_extract(s.value, '$.ko'), json_extract(s.value, '$.chunks')))
+               FROM json_each(l.script, '$.sentences') s) AS sents,
+            (SELECT MIN(p.completed_at) FROM progress p WHERE p.lecture_id = l.id AND p.completed_at IS NOT NULL) AS first_done
+          FROM lectures l WHERE l.id IN (${inList(ids.length)}) AND l.script IS NOT NULL AND json_valid(l.script)`,
+      )
+        .bind(...ids)
+        .all()
+    ).results;
+    const sets = [];
+    for (const l of lecs) sets.push(...lectureSets(l));
+    return json({ sets, done });
+  }
+
+  // ---------------------------------------------------------------- 그 뒤로 바뀐 것만 (다른 기기, 다른 선생님, 학생들)
+  if (path === '/api/voca/changes' && m === 'GET') {
+    const w = await whoFor(env, user, url);
+    const since = int(url.searchParams.get('since'), 0);
+    if (!w.cid) return json({ at: Date.now(), docs: {}, alive: [] });
+    const mine = w.admin && !w.preview ? null : `u${w.me}`;
+    const [rows, alive] = await env.DB.batch([
+      env.DB.prepare(
+        `SELECT path, data, updated_at, src FROM voca_docs WHERE updated_at >= ? AND (path IN (?, ?) OR path LIKE 'sets/%' OR (cid = ? AND path LIKE ?${testSkip(w)}) OR ${
+          mine ? 'path = ?' : `path IN (SELECT 'u' || id FROM users WHERE role = 'student' AND class_id = ?)`
+        }) LIMIT 400`,
+      ).bind(since, `c${w.cid}/lab`, 'fix/main', w.cid, `c${w.cid}/tests/%`, mine || w.cid),
+      // 지운 단어장과 시험을 알아보려고 지금 있는 이름만
+      env.DB.prepare(`SELECT path FROM voca_docs WHERE path LIKE 'sets/%' OR (cid = ? AND path LIKE ?${testSkip(w)})`).bind(w.cid, `c${w.cid}/tests/%`),
+    ]);
+    const at = Math.max(since, ...rows.results.map((r) => r.updated_at));
+    const docs = `{${rows.results.map((r) => `${JSON.stringify(r.path)}:{"src":${JSON.stringify(r.src || '')},"data":${r.data}}`).join(',')}}`;
+    const body = `{"at":${at},"docs":${docs},"alive":${JSON.stringify(alive.results.map((r) => r.path))}}`;
+    return new Response(body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+  }
+
+  // ---------------------------------------------------------------- 문서 쓰기
+  if (path === '/api/voca/doc' && m === 'PUT') {
+    const len = int(request.headers.get('Content-Length'), 0);
+    if (len > MAX_DOC + 400) throw new HttpError(413, '저장할 내용이 너무 커요.');
+    const text = await request.text();
+    if (text.length > MAX_DOC + 400) throw new HttpError(413, '저장할 내용이 너무 커요.');
+    const b = safeParse(text, null);
+    const p = b && typeof b.path === 'string' && PATH.test(b.path) ? b.path : null;
+    if (!p || !b.data || typeof b.data !== 'object') throw new HttpError(400, '저장할 내용이 올바르지 않아요.');
+    const ts = Date.now();
+    const src = str(request.headers.get('X-Voca-Client'), 40) || null;
+    if (user.role !== 'admin') {
+      if (p === `u${user.id}`) {
+        await put(env, p, null, user.id, JSON.stringify(b.data), ts, user.id, src);
+        return json({ ok: true, at: ts });
+      }
+      // 시험: 자기 기록만 더해요. 데이터베이스가 문서 안에서 자기 칸만 바꿔요 (11/11: 예전에는 문서를 읽고 고쳐서 통째로 다시 썼는데,
+      // 반 전체가 같이 시험을 보면 읽고 쓰는 사이에 낸 다른 학생의 기록이 지워질 수 있었어요)
+      const tid = user.class_id && p.startsWith(`c${user.class_id}/tests/`) ? p : null;
+      if (!tid) throw new HttpError(403, '고칠 수 없는 자료예요.');
+      const a = b.data.attempts && b.data.attempts[`u${user.id}`];
+      if (!a || typeof a !== 'object') throw new HttpError(400, '낼 답이 없어요.');
+      const mine = JSON.stringify(a);
+      if (mine.length > 60000) throw new HttpError(413, '저장할 내용이 너무 커요.');
+      const r = await env.DB.prepare(
+        `UPDATE voca_docs SET data = json_set(CASE WHEN json_type(data, '$.attempts') = 'object' THEN data ELSE json_set(data, '$.attempts', json('{}')) END, ?, json(?)),
+                updated_at = MAX(updated_at + 1, ?), updated_by = ?, src = ?
+          WHERE path = ? AND json_valid(data)`,
+      )
+        .bind(`$.attempts.u${user.id}`, mine, ts, user.id, src, p)
+        .run();
+      if (!r.meta.changes) throw new HttpError(404, '시험을 찾을 수 없어요. 선생님이 지웠을 수 있어요.');
+      return json({ ok: true, at: ts });
+    }
+    const cid = cidOf(p);
+    const uid = uidOf(p);
+    if (cid) {
+      const c = await env.DB.prepare('SELECT 1 FROM classes WHERE id = ?').bind(cid).first();
+      if (!c) throw new HttpError(404, '반을 찾을 수 없어요.');
+    }
+    if (uid) {
+      const u = await env.DB.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'student'").bind(uid).first();
+      if (!u) throw new HttpError(404, '학생을 찾을 수 없어요.');
+    }
+    await put(env, p, cid, uid, JSON.stringify(b.data), ts, user.id, src);
+    return json({ ok: true, at: ts });
+  }
+  // 학원 공통 고침의 한 칸만 바꾸기 (11/22 GPT 검토 PR505): 세트 제목(setNames)과 지운 세트(hidden)는 그 세트 칸만 데이터베이스가 바꿔요.
+  // 예전에는 문서를 통째로 다시 써서, 두 창에서 서로 다른 세트를 고치면 먼저 저장한 것이 사라질 수 있었어요. value 가 null 이면 그 칸을 빼요
+  if (path === '/api/voca/fix' && m === 'POST') {
+    if (user.role !== 'admin') throw new HttpError(403, '선생님만 고칠 수 있어요.');
+    const text = await request.text();
+    if (text.length > 4000) throw new HttpError(413, '고칠 내용이 너무 길어요.');
+    const b = safeParse(text, null) || {};
+    const field = ['setNames', 'hidden'].includes(b.field) ? b.field : null;
+    const key = typeof b.key === 'string' && /^[A-Za-z0-9_.~:-]{1,160}$/.test(b.key) ? b.key : null;
+    if (!field || !key) throw new HttpError(400, '고칠 내용이 올바르지 않아요.');
+    const value = b.value == null ? null : field === 'setNames' ? str(b.value, 120) : { name: str(b.value && b.value.name, 200), at: str(b.value && b.value.at, 20) };
+    if (field === 'setNames' && b.value != null && !value) throw new HttpError(400, '이름이 비었어요.');
+    const log = b.log && typeof b.log === 'object' ? JSON.stringify({ at: str(b.log.at, 20), what: str(b.log.what, 300) }) : null;
+    const ts = Date.now();
+    const src = str(request.headers.get('X-Voca-Client'), 40) || null;
+    const kp = `$.${field}."${key}"`;
+    // 한 번에 (D1 batch 는 한 덩어리로 실행돼요): 문서가 없으면 만들고, 칸 그릇을 갖추고, 그 칸만 바꾸고, 기록을 한 줄 더하고, 기록은 300줄까지만
+    const W = "path = 'fix/main'";
+    const box = (f, empty) => env.DB.prepare(`UPDATE voca_docs SET data = json_set(CASE WHEN json_valid(data) THEN data ELSE '{}' END, '$.${f}', json('${empty}')) WHERE ${W} AND (NOT json_valid(data) OR json_type(data, '$.${f}') IS NOT '${empty === '[]' ? 'array' : 'object'}')`);
+    const steps = [
+      env.DB.prepare(`INSERT INTO voca_docs (path, cid, uid, data, updated_at, updated_by, src) VALUES ('fix/main', NULL, NULL, '{}', ?, ?, ?) ON CONFLICT(path) DO NOTHING`).bind(ts, user.id, src),
+      box(field, '{}'),
+      value == null
+        ? env.DB.prepare(`UPDATE voca_docs SET data = json_remove(data, ?), updated_at = MAX(updated_at + 1, ?), updated_by = ?, src = ? WHERE ${W}`).bind(kp, ts, user.id, src)
+        : env.DB.prepare(`UPDATE voca_docs SET data = json_set(data, ?, json(?)), updated_at = MAX(updated_at + 1, ?), updated_by = ?, src = ? WHERE ${W}`).bind(kp, JSON.stringify(value), ts, user.id, src),
+    ];
+    if (log) {
+      steps.push(box('log', '[]'));
+      steps.push(env.DB.prepare(`UPDATE voca_docs SET data = json_insert(data, '$.log[#]', json(?)) WHERE ${W}`).bind(log));
+      steps.push(env.DB.prepare(`UPDATE voca_docs SET data = json_remove(data, '$.log[0]') WHERE ${W} AND json_array_length(data, '$.log') > 300`));
+    }
+    await env.DB.batch(steps);
+    const row = await env.DB.prepare("SELECT data, updated_at FROM voca_docs WHERE path = 'fix/main'").first();
+    return new Response(`{"ok":true,"at":${row.updated_at},"data":${row.data}}`, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+  }
+  if (path === '/api/voca/doc' && m === 'DELETE') {
+    if (user.role !== 'admin') throw new HttpError(403, '선생님만 지울 수 있어요.');
+    const p = String(url.searchParams.get('path') || '');
+    if (!PATH.test(p) || !/^(sets\/|c\d+\/tests\/)/.test(p)) throw new HttpError(400, '지울 수 없는 자료예요.');
+    await env.DB.prepare('DELETE FROM voca_docs WHERE path = ?').bind(p).run();
+    return json({ ok: true });
+  }
+
+  // 교재 QR은 반 명단과 학생 기록을 읽을 필요가 없어요. 학원 공통 교정만 내려요.
+  if (path === '/api/admin/voca/book-fix' && m === 'GET') {
+    const row = await env.DB.prepare("SELECT data FROM voca_docs WHERE path = 'fix/main'").first();
+    return new Response(row?.data || 'null', { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+  }
+  // ---------------------------------------------------------------- 클래스카드 자료 올리기 (선생님, 처음 한 번)
+  if (path === '/api/admin/voca/cc' && m === 'GET') {
+    const list = await env.BUCKET.list({ prefix: 'voca/cc/', limit: 200 });
+    const head = list.objects.find((o) => o.key === 'voca/cc/index.json');
+    return json({ files: list.objects.map((o) => ({ name: o.key.slice(8), size: o.size, at: Math.floor(o.uploaded.getTime() / 1000) })), ready: !!head, ver: head ? head.etag.slice(0, 10) : null });
+  }
+  if ((mm = path.match(/^\/api\/admin\/voca\/cc\/([a-z0-9_-]{1,40}\.json)$/)) && m === 'PUT') {
+    const len = int(request.headers.get('Content-Length'), 0);
+    if (!len || len > MAX_CC) throw new HttpError(413, '파일 크기가 올바르지 않아요.');
+    const obj2 = await env.BUCKET.put(`voca/cc/${mm[1]}`, request.body, { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
+    return json({ ok: true, size: obj2.size });
+  }
+
+  // ---------------------------------------------------------------- Claude 에게 묻기 (학원 PC 엔진이 대신 물어요)
+  if (path === '/api/admin/voca/ask' && m === 'POST') {
+    const text = await request.text();
+    if (text.length > 400 * 1024) throw new HttpError(413, '부탁이 너무 길어요. 나눠서 보내 주세요.');
+    const b = safeParse(text, {}) || {};
+    const prompt = str(b.prompt, 300000);
+    if (!prompt) throw new HttpError(400, '부탁할 내용이 없어요.');
+    const tier = ['quick', 'default', 'complex'].includes(b.tier) ? b.tier : 'default';
+    const r = await env.DB.prepare("INSERT INTO tasks (kind, lecture_id, status, payload, created_at, updated_at) VALUES ('claude_json', NULL, 'queued', ?, ?, ?) RETURNING id")
+      .bind(JSON.stringify({ prompt, tier }), now(), now())
+      .first();
+    return json({ id: r.id });
+  }
+  if ((mm = path.match(/^\/api\/admin\/voca\/ask\/(\d+)$/)) && (m === 'GET' || m === 'DELETE')) {
+    const id = int(mm[1]);
+    if (m === 'DELETE') {
+      await env.DB.prepare("DELETE FROM tasks WHERE id = ? AND kind = 'claude_json' AND status IN ('queued','done','failed')").bind(id).run();
+      return json({ ok: true });
+    }
+    const t = await env.DB.prepare("SELECT status, progress_msg, error, result FROM tasks WHERE id = ? AND kind = 'claude_json'").bind(id).first();
+    if (!t) throw new HttpError(404, '부탁을 찾을 수 없어요.');
+    return json({ status: t.status, msg: t.progress_msg, error: t.error, result: t.status === 'done' ? safeParse(t.result, null) : null });
+  }
+  return null;
+}
+
+async function put(env, path, cid, uid, data, ts, by, src) {
+  if (data.length > MAX_DOC) throw new HttpError(413, '저장할 내용이 너무 커요.');
+  await env.DB.prepare(
+    `INSERT INTO voca_docs (path, cid, uid, data, updated_at, updated_by, src) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated_at = MAX(voca_docs.updated_at + 1, excluded.updated_at), updated_by = excluded.updated_by, src = excluded.src`,
+  )
+    .bind(path, cid, uid, data, ts, by, src)
+    .run();
+}
+
+// 클래스카드 자료 파일: 로그인한 사람만 (선생님, 학생)
+export async function serveVocaFile(request, env, path) {
+  const name = path.slice('/media/voca/cc/'.length);
+  if (!/^[a-z0-9_-]{1,40}\.json$/.test(name)) throw new HttpError(404, '없는 파일이에요.');
+  return serveObject(request, env, `voca/cc/${name}`, { type: 'application/json; charset=utf-8', cache: 'private, max-age=86400' });
+}
+
+// 엔진 작업: Claude 에게 물을 글. 다 하면 결과(JSON)를 작업 결과로 남겨요
+export function askTaskPayload(t) {
+  const p = safeParse(t.payload, {}) || {};
+  return { id: t.id, kind: 'claude_json', lecture_id: null, title: '단어 자료 Claude에게 묻기', prompt: p.prompt || '', tier: p.tier || 'default' };
+}
+export async function askTaskDone(env, t, b) {
+  const result = b && b.result !== undefined ? JSON.stringify(b.result) : 'null';
+  if (result.length > 900 * 1024) throw new HttpError(413, '결과가 너무 커요.');
+  await env.DB.prepare("UPDATE tasks SET status = 'done', progress = 100, progress_msg = NULL, error = NULL, result = ?, updated_at = ? WHERE id = ?").bind(result, now(), t.id).run();
+}

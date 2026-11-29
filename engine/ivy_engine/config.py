@@ -35,6 +35,7 @@ DEFAULTS = {
     'name_generic': '여러분',  # 이름을 모를 때 이름 자리에서 하는 말
     'speed': 1.0,
     'whisper_model': 'large-v3-turbo',  # 자동 자막: large-v3-turbo(정확) | medium | small(빠름)
+    'listen_model': '',  # 듣기 평가 만들기의 처음 시간 맞추기 모델 (비우면 small, 덜 맞으면 위의 자동 자막 모델로 다시)
     'browser': 'auto',  # auto | msedge | chrome | chromium
     'fps': 30,
     'keep_work': False,

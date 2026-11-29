@@ -58,7 +58,7 @@ function shortHead(line) {
 export function noiseLine(line) {
   const s = String(line || '').trim();
   if (!s) return '';
-  if (/^[-–—([]?\s*(?:p\.?|pp\.?|page)?\s*\d{1,4}\s*[-–—)\]]?$/i.test(s)) return '쪽·줄 번호';
+  if (/^[-–—([]?\s*(?:p\.?|pp\.?|page)?\s*\d{1,4}\s*[-–—)\]]?$/i.test(s)) return '쪽, 줄 번호';
   if (/^[*※]/.test(s)) return '어휘 풀이';
   if (/^(?:Q|Question)\s*\d+\s*[.):]/i.test(s)) return '문제';
   const han = (s.match(/[가-힣]/g) || []).length;
@@ -123,6 +123,76 @@ export function prepareMaterial(raw) {
   const text = blocks.map((b) => (b.kind === 'head' ? `## ${b.text}` : b.text)).join('\n\n');
   // 붙어 있는 소제목 줄(Lesson 3 / A World Full of Plastic)은 하나로 세요 (판서에서 한 줄로 써요)
   return { text, dropped, headings: blocks.filter((b, i) => b.kind === 'head' && !(blocks[i - 1] && blocks[i - 1].kind === 'head')).length };
+}
+
+// 지문 정렬하기: PDF나 웹에서 복사하면서 벌어진 간격과 끊긴 줄을 바로잡은 다음 prepareMaterial 로 정리해요
+//  - 여러 칸 빈칸, 탭, 줄 앞뒤 빈칸, 눈에 안 보이는 글자(폭 없는 빈칸, 자동 하이픈), PDF 합자(ﬁ, ﬂ)
+//  - 문장 부호 앞 빈칸(word , → word,), 괄호와 따옴표 안쪽 빈칸, 붙어 버린 문장(word.Next → word. Next)과 쉼표(a,b → a, b)
+//  - 줄마다 빈 줄이 끼어 문단이 잘게 쪼개진 것: 앞 줄이 문장 끝(. ! ?)이 아니면 이어요. 빈 줄 대부분이 그렇게 끊긴 거면 빈 줄을 모두 줄바꿈으로 봐요
+// 고친 곳 수(spaces 간격, joins 이은 줄)를 같이 돌려줘요
+const LIGA = { '\uFB00': 'ff', '\uFB01': 'fi', '\uFB02': 'fl', '\uFB03': 'ffi', '\uFB04': 'ffl', '\uFB05': 'st', '\uFB06': 'st' };
+const WIDE_SPACE = /[ \t\u00A0\u2000-\u200A\u3000]{2,}|[\t\u00A0\u2000-\u200A\u3000]/g;
+const INVISIBLE = /[\u200B-\u200D\u2060\uFEFF\u00AD]/g;
+export function alignPassage(raw) {
+  let spaces = 0;
+  const fix = (re, to) => (t) => t.replace(re, (...m) => {
+    spaces++;
+    return typeof to === 'function' ? to(...m) : to;
+  });
+  const steps = [
+    fix(WIDE_SPACE, ' '),
+    // 부호가 다음 말에 붙은 것: Bears ,cougars → Bears, cougars / situations .Bears → situations. Bears
+    fix(/\s+([,;:])(?=[A-Za-z])/g, (all, p) => `${p} `),
+    fix(/\s+([.!?])(?=["“‘]?[A-Z])/g, (all, p) => `${p} `),
+    // 부호 앞 빈칸: word , → word,
+    fix(/\s+([,.;:!?])(?=[\s"”’)\]]|$)/g, (all, p) => p),
+    // 괄호와 따옴표 안쪽 빈칸: ( quietly ) → (quietly), “ Yes ” → “Yes”
+    fix(/([(\[“])\s+/g, (all, p) => p),
+    fix(/\s+([)\]”])/g, (all, p) => p),
+    // 붙어 버린 문장과 쉼표: situations.Yet → situations. Yet, Bears,cougars → Bears, cougars (U.S., 3.5, e.g. 는 그대로)
+    fix(/([a-z]{2,}[.!?])(["”’)]?)(?=[A-Z][a-z])/g, (all, a, q) => `${a}${q} `),
+    fix(/([A-Za-z]),(?=[A-Za-z])/g, (all, a) => `${a}, `),
+  ];
+  const lines = String(raw || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(INVISIBLE, () => {
+      spaces++;
+      return '';
+    })
+    .replace(/[\uFB00-\uFB06]/g, (c) => {
+      spaces++;
+      return LIGA[c] || c;
+    })
+    .split('\n')
+    .map((l) => {
+      const t = l.trim();
+      if (t && t !== l) spaces++;
+      return steps.reduce((x, f) => f(x), t);
+    });
+  // 빈 줄로 끊긴 곳: 앞 줄이 문장 끝이 아니거나 뒤 줄이 소문자로 시작하면 이어진 문장이에요 (소제목, 쪽 번호 줄은 빼고)
+  const gaps = [];
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i] || !lines[i - 1]) continue;
+    let j = i;
+    while (j < lines.length && !lines[j]) j++;
+    if (j >= lines.length) break;
+    const a = lines[i - 1];
+    const b = lines[j];
+    const plain = !a.startsWith('#') && !b.startsWith('#') && !noiseLine(a) && !noiseLine(b) && !titleLike(a);
+    gaps.push({ from: i, to: j, plain, soft: plain && (!ENDS_SENT.test(a) || /^[a-z]/.test(b)) });
+    i = j - 1;
+  }
+  // 빈 줄 대부분이 문장 중간을 끊은 거면(한 줄씩 띄어 복사한 글) 문장 끝 뒤의 빈 줄도 줄바꿈으로 봐요
+  const softMost = gaps.length >= 3 && gaps.filter((g) => g.soft).length >= gaps.length * 0.6;
+  const drop = new Set();
+  let joins = 0;
+  for (const g of gaps) {
+    if (!g.soft && !(softMost && g.plain)) continue;
+    for (let k = g.from; k < g.to; k++) drop.add(k);
+    joins++;
+  }
+  const r = prepareMaterial(lines.filter((_, k) => !drop.has(k)).join('\n'));
+  return { ...r, spaces, joins };
 }
 
 // 지문 구성: 소제목(## 줄)마다 묶고, 빈 줄로 문단을 나눠 문장 수를 세요

@@ -280,15 +280,24 @@ def build_timeline(script, audio, cams, orders, durs=None, captions=True, generi
     return {'total': t, 'segs': segs, 'pans': pans, 'caps': caps, 'revs': revs, 'slots': slots, 'starts': starts, 'cam0': dict(cams[0]) if cams else default}
 
 
-CHAPTER_LABEL = {'intro': '인사', 'summary': '내용 정리', 'flow': '글의 흐름', 'memo': '메모', 'vocab': '핵심 단어', 'exam': '변형 포인트', 'review': '마무리'}
+CHAPTER_LABEL = {'intro': '인사', 'summary': '내용 정리', 'flow': '글의 흐름', 'memo': '메모', 'vocab': '핵심 단어', 'exam': '변형 포인트', 'review': '마무리', 'question': '문제'}
+# 강의 종류마다 바뀐 상자 이름 (1.7.0, script['labels']: memo, sum, flow, voc, exam)
+LABEL_KEY = {'summary': 'sum', 'memo': 'memo', 'flow': 'flow', 'vocab': 'voc', 'exam': 'exam'}
 
 
 def chapters_of(script, starts):
-    """단계 시작 시간으로 목차를 만들어요. 같은 문장을 설명하는 단계는 하나로 묶어요."""
+    """단계 시작 시간으로 목차를 만들어요. 같은 문장을 설명하는 단계는 하나로 묶어요.
+    문제 단계(1.7.0)는 대본이 정한 목차 이름(ch, 'N번 문제')으로 묶어요."""
     out = []
+    labels = script.get('labels') or {}
     for st, t in zip(script.get('steps') or [], starts or []):
         view = st.get('view') or 'sentence'
-        title = f"{st.get('n')}번 문장" if view == 'sentence' and st.get('n') else CHAPTER_LABEL.get(view, '설명')
+        if st.get('ch'):
+            title = str(st['ch'])[:40]
+        elif view == 'sentence' and st.get('n'):
+            title = f"{st.get('n')}번 " + ('예문' if script.get('kind') == 'gr_concept' else '말' if script.get('kind') == 'ms_dialogue' else '문장')
+        else:
+            title = labels.get(LABEL_KEY.get(view, '')) or CHAPTER_LABEL.get(view, '설명')
         if out and out[-1]['title'] == title:
             continue
         out.append({'t': max(0.0, round(float(t), 1)), 'title': title})
@@ -408,10 +417,12 @@ def encode_video(frames, audio_wav, out_mp4, total, progress=None):
         for p, d in frames:
             f.write(f"file '{Path(p).as_posix()}'\nduration {d:.4f}\n")
         f.write(f"file '{Path(frames[-1][0]).as_posix()}'\n")
+    # 색 바꾸기(format)를 먼저 하고 장면 늘리기(fps)를 뒤에 해요. 순서가 반대면 오래 멈춰 있는 판서 한 장이
+    # 장면 수만큼 따로 복사돼서 메모리를 몇 GB씩 써요 (90초 멈춤이면 8GB). 이 순서면 한 장을 같이 써서 300MB 안쪽이고, 나오는 영상은 똑같아요.
     args = [
         tts.ffmpeg_exe(), '-hide_banner', '-loglevel', 'error', '-y', '-progress', 'pipe:1', '-nostats',
         '-f', 'concat', '-safe', '0', '-i', str(lst), '-i', str(audio_wav),
-        '-vf', f'fps={FPS},format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-tune', 'stillimage',
+        '-vf', f'format=yuv420p,fps={FPS}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-tune', 'stillimage',
         '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-movflags', '+faststart', '-shortest', str(out_mp4),
     ]
     flags = 0x08000000 if __import__('os').name == 'nt' else 0
@@ -424,6 +435,8 @@ def encode_video(frames, audio_wav, out_mp4, total, progress=None):
                 pass
     err = p.stderr.read()
     if p.wait() != 0:
+        if 'Cannot allocate memory' in err or 'Out of memory' in err:
+            raise MediaError(f'영상을 합치다가 이 PC의 메모리가 모자라서 멈췄어요. 쓰지 않는 창과 프로그램을 닫고 다시 만들어 주세요. ({err[-200:].strip()})')
         raise MediaError(f'영상 합치기(ffmpeg)에 실패했어요: {err[-400:]}')
     return out_mp4
 

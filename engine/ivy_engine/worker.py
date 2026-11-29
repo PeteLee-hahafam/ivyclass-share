@@ -8,8 +8,18 @@ import traceback
 from collections import deque
 from datetime import datetime
 
-from . import VERSION, bankgen, config, ltscore, media, quizgen, reader, scriptgen, stt, summarize, tts, updater
-from .cloud import Cloud, CloudError, LectureGone
+from . import VERSION, ask, backup, bankgen, claude, config, envfix, grammar, grammar_keys, inbox, listen, ltscore, media, quizgen, reader, scriptgen, stt, summarize, tts, updater
+from .cloud import BEAT, Cloud, CloudError, LectureGone
+
+# 진행이 이만큼(초) 넘게 그대로면 어딘가 멈춘 것으로 두고 소식을 그만 보내요. 그러면 사이트가 10분 뒤 다시 줄을 세워요.
+# Claude 가 느릴 때 스스로 다시 묻는 시간(최대 4번, 한 번에 10분)보다 넉넉하게 잡았어요
+BEAT_GIVE_UP = 75 * 60
+
+# Claude API 크레딧이 없으면 (1.6.4) 그 일을 실패로 두지 않고 다시 줄을 세운 뒤, Claude 가 필요한 일(대본, 요약, 문제, 사진 읽기,
+# 라이팅 채점)은 멈춰 두고 영상·자막·학생 이름 목소리만 만들어요. 이만큼(초)마다 크레딧이 다시 생겼는지 아주 짧게 물어보고,
+# 생겼으면 멈춰 둔 일을 이어서 만들어요. 설정에서 키를 바꾸거나 Claude 연결 확인을 누르면 바로 다시 물어봐요
+CREDIT_PROBE = 180
+CREDIT_STATUS = 'Claude API 크레딧 충전을 기다리는 중'
 
 
 class Engine:
@@ -18,6 +28,10 @@ class Engine:
         self.status = '시작하는 중'
         self.connected = False
         self.job = None
+        self.beat_on = None  # 지금 하는 일: ('lecture', 강의 번호) 또는 ('task', 작업 번호). 1분마다 진행을 다시 보내요
+        self.credit_wait = 0.0  # Claude API 크레딧이 없어서 Claude 일을 멈춰 둔 때 (0 이면 멈추지 않았어요)
+        self.credit_probe_at = 0.0  # 크레딧이 다시 생겼는지 다음에 물어볼 때
+        self.resume = True  # 다음 일을 받을 때 사이트에 알려요: 처음 켰거나 크레딧이 다시 생겼어요 (멈춘 작업을 다시 줄 세워요)
         self.logs = deque(maxlen=400)
         self.academy = {}
         self.origin = ''
@@ -31,6 +45,10 @@ class Engine:
         self.stop_ev = threading.Event()
         self.wake_ev = threading.Event()
         self.lock = threading.Lock()
+        self.gr = grammar.Syncer(self.log)  # 아이비 그래머: 영문법 자료실 올리기 (따로 돌아요, 1.10.0)
+        self.grk = grammar_keys.KeyMaker(self.log)  # 아이비 그래머 정답 만들기 (Claude 묶음, 따로 돌아요, 1.11.0)
+        self.inbox = inbox.Inbox(self.log)  # 엔진 폴더로 받은 자료 올리기 (1.11.2)
+        self.bk = backup.Backup(self.log)  # 기록 백업: 일주일에 한 번 이 PC에 내려받기 (따로 돌아요, 1.11.6)
 
     # ------------------------------------------------------------ 기록
     def log(self, msg, level='info'):
@@ -49,7 +67,15 @@ class Engine:
             self.settings = s
             self.last_hello = 0
             self.last_names = 0
+        self.recheck_credit()
+
+    def recheck_credit(self):
+        """크레딧을 기다리는 중이면 다음 차례에 바로 다시 물어봐요 (키를 바꿨거나 Claude 연결 확인이 잘 됐을 때)"""
+        self.credit_probe_at = 0.0
         self.wake_ev.set()
+
+    def idle_status(self):
+        return CREDIT_STATUS if self.credit_wait else '대기 중'
 
     def cloud(self):
         origin, token = config.parse_connection(self.settings.get('connection'))
@@ -58,12 +84,27 @@ class Engine:
 
     def hello(self, c, force=False):
         if force or time.time() - self.last_hello > 60:
-            info = c.hello(self.status, tts.voice_label(self.settings), socket.gethostname())
+            info = c.hello(self.status, tts.voice_label(self.settings), socket.gethostname(), wait='credit' if self.credit_wait else '')
             self.academy = info or {}
             self.last_hello = time.time()
             if not self.connected:
                 self.log(f'강의실 사이트에 연결했어요: {self.academy.get("academy_name", "")} ({c.origin})')
             self.connected = True
+            # 원장님이 영문법 자료실 올리기를 눌렀거나 자료실이 바뀌었으면 따로 올려요 (강의·듣기 만들기를 기다리게 하지 않아요)
+            try:
+                origin, token = config.parse_connection(self.settings.get('connection'))
+                g = self.academy.get('grammar')
+                self.gr.tick(origin, token, g)
+                if isinstance(g, dict):
+                    self.grk.tick(origin, token, g.get('keys'), g.get('path'), self.settings)
+            except Exception as e:
+                self.log(f'영문법 자료 올리기를 확인하지 못했어요: {e}', 'warn')
+            # 마지막 백업이 일주일 넘었으면 사이트가 부탁해요 (backup.want). 따로 스레드로 받아서 다른 일을 기다리게 하지 않아요
+            try:
+                origin, token = config.parse_connection(self.settings.get('connection'))
+                self.bk.tick(origin, token, self.academy.get('backup'))
+            except Exception as e:
+                self.log(f'기록 백업을 확인하지 못했어요: {e}', 'warn')
 
     def _wait(self, secs):
         self.wake_ev.wait(secs)
@@ -92,7 +133,15 @@ class Engine:
 
     def run(self):
         self.log(f'강의 제작 엔진 {VERSION}을 시작했어요.')
+        if not envfix.confirm(self.log):  # 새 환경으로 켜 본 엔진인데 옛 엔진이 기다리다 그만뒀으면 끝내요 (엔진이 둘이 되지 않게)
+            self.exit_code = 0
+            return
+        try:
+            stt.self_check(self.log)  # 받아쓰기가 안 되는 PC면 어느 단계에서 꺼지는지 한 번 기록해요 (1.9.8)
+        except Exception as e:
+            self.log(f'받아쓰기 자가 진단을 하지 못했어요: {e}', 'warn')
         self.prune()
+        threading.Thread(target=self.beat_loop, name='beat', daemon=True).start()
         while not self.stop_ev.is_set():
             s = self.settings
             if not s.get('connection'):
@@ -108,11 +157,19 @@ class Engine:
                 self._wait(10)
                 continue
             try:
-                self.status = '대기 중'
+                self.status = self.idle_status()
                 self.hello(c)
                 if self.maybe_update(c):
                     return
-                job, task = c.next_job()
+                if self.maybe_envfix(c):
+                    return
+                self.check_credit(c)
+                try:
+                    self.inbox.tick(c)  # 엔진 폴더로 받은 자료 올리기 (1분에 한 번 봐요)
+                except Exception as e:  # 받은 자료 때문에 엔진이 멈추면 안 돼요
+                    self.log(f'받은 자료를 올리다 문제가 생겼어요: {e}', 'warn')
+                job, task = c.next_job(wait='credit' if self.credit_wait else '', resume=self.resume)
+                self.resume = False
                 if job:
                     self.handle(c, job)
                     continue
@@ -132,6 +189,99 @@ class Engine:
                 self._wait(30)
                 continue
             self._wait(int(s.get('poll_seconds') or 10))
+
+    # ------------------------------------------------------------ 일하는 동안 1분마다 소식 보내기
+    def beat_loop(self):
+        """Claude 가 문제를 만드는 몇 분처럼 진행이 안 바뀌는 동안에도 1분마다 지금 진행을 다시 보내요.
+        사이트는 소식이 10분 넘게 끊기면 엔진이 멈춘 것으로 보고 그 작업을 다시 줄 세워요."""
+        c = None
+        last = None
+        moved = time.time()
+        while not self.stop_ev.wait(BEAT):
+            on, job = self.beat_on, self.job
+            if not on or not job:
+                last = None
+                continue
+            cur = (on, job.get('pct'), job.get('msg'))
+            if cur != last:
+                last, moved = cur, time.time()
+            if time.time() - moved > BEAT_GIVE_UP:
+                continue
+            try:
+                if c is None:
+                    c = self.cloud()
+                if on[0] == 'task':
+                    c.task_progress(on[1], job.get('pct') or 0, job.get('msg') or '', force=True)
+                else:
+                    c.progress(on[1], job.get('pct') or 0, job.get('msg') or '', force=True)
+                # 오래 걸리는 일을 하는 동안에도 2분마다 인사해서 영문법 자료 올리기 요청을 받아요 (1.10.0)
+                if time.time() - self.last_hello > 120:
+                    self.hello(c, force=True)
+            except Exception:
+                c = None  # 연결이 바뀌었거나 강의가 지워졌을 수 있어요. 다음에 새로 연결해요
+
+    # ------------------------------------------------------------ Claude API 크레딧 기다리기 (1.6.4)
+    def hold_for_credit(self, c, what, err):
+        """크레딧이 없어서 멈춘 일을 실패로 두지 않고 다시 줄 세운 뒤, 크레딧이 생길 때까지 Claude 일을 멈춰 둬요.
+        what: ('lecture', 강의 번호) 또는 ('task', 작업 번호)"""
+        first = not self.credit_wait
+        if first:
+            self.credit_wait = time.time()
+        self.credit_probe_at = time.time() + CREDIT_PROBE
+        kind, ident = what
+        try:
+            if kind == 'lecture':
+                c.wait_lecture(ident)
+            else:
+                c.wait_task(ident)
+        except LectureGone:
+            pass
+        except CloudError:
+            # 사이트가 기다리기를 모르거나 연결이 끊겼으면 예전처럼 실패로 알려요 (다시 연결되면 사이트가 크레딧 때문에 멈춘 일을 다시 줄 세워요)
+            if kind == 'lecture':
+                c.fail(ident, str(err))
+            else:
+                c.task_fail(ident, str(err))
+        if first:
+            self.log('Claude API 크레딧이 없어서 대본과 문제 만들기를 멈춰 둘게요. 충전하면 몇 분 안에 저절로 이어서 만들어요. 영상, 자막, 학생 이름 목소리는 그동안에도 만들어요.', 'warn')
+            self.status = CREDIT_STATUS
+            try:
+                self.hello(c, force=True)
+            except CloudError:
+                pass
+
+    def check_credit(self, c):
+        """크레딧을 기다리는 중이면 가끔 아주 짧게 물어봐서, 다시 생겼으면 멈춰 둔 일을 이어서 만들어요"""
+        if not self.credit_wait or time.time() < self.credit_probe_at:
+            return
+        self.credit_probe_at = time.time() + CREDIT_PROBE
+        if not claude.credit_state(self.settings):
+            return
+        self.credit_wait = 0.0
+        self.resume = True
+        self.status = '대기 중'
+        self.log('Claude API 크레딧이 다시 생겼어요. 멈춰 둔 대본과 문제를 이어서 만들어요.')
+        try:
+            self.hello(c, force=True)
+        except CloudError:
+            pass
+
+    # ------------------------------------------------------------ 엔진 환경 바꾸기 (1.9.2)
+    def maybe_envfix(self, c):
+        """파이썬 3.14 이상 환경이면 쉬는 동안 파이썬 3.12 환경을 만들어 새 창에서 다시 켜고 이 엔진은 끝내요 (envfix.py)"""
+        if not envfix.due():
+            return False
+        self.status = '엔진 환경을 파이썬 3.12로 바꾸는 중'
+        try:
+            self.hello(c, force=True)
+        except CloudError:
+            pass
+        if envfix.run(self.settings, log=self.log):
+            self.exit_code = 0
+            self.stop_ev.set()
+            return True
+        self.status = self.idle_status()
+        return False
 
     # ------------------------------------------------------------ 자동 업데이트
     def maybe_update(self, c, force=False):
@@ -220,6 +370,7 @@ class Engine:
         title = job.get('title') or ''
         kind = '대본' if stage == 'script' else '영상'
         self.job = {'id': lid, 'title': title, 'stage': stage, 'pct': 0, 'msg': '시작했어요', 'started': time.time()}
+        self.beat_on = ('lecture', lid)
         self.status = f'{kind} 만드는 중: {title}'
         self.log(f'[{lid}번] {title} — {kind} 만들기를 시작해요.')
         try:
@@ -242,22 +393,88 @@ class Engine:
         except LectureGone:
             self.log(f'[{lid}번] 선생님이 강의를 지워서 작업을 멈췄어요.', 'warn')
         except (scriptgen.ScriptError, tts.TTSError, media.MediaError, CloudError) as e:
-            self.log(f'[{lid}번] 실패: {e}', 'error')
-            c.fail(lid, str(e))
+            if claude.is_credit_error(e):
+                self.log(f'[{lid}번] {kind}: Claude API 크레딧이 없어서 다시 차례를 기다려요.', 'warn')
+                self.hold_for_credit(c, ('lecture', lid), e)
+            else:
+                self.log(f'[{lid}번] 실패: {e}', 'error')
+                c.fail(lid, str(e))
         except Exception as e:
             self.log(f'[{lid}번] 실패: {e}\n{traceback.format_exc()}', 'error')
             c.fail(lid, f'제작 엔진에서 문제가 생겼어요: {e}')
         finally:
+            self.beat_on = None
             self.job = None
-            self.status = '대기 중'
+            self.status = self.idle_status()
             self.last_hello = 0
 
+    def explain_text(self, c, lid, ex, prog):
+        """내 설명 영상이나 녹음 (1.8.0): 받아 적은 글이 있으면 그대로, 없으면 받아서 받아 적고 사이트에 남겨요."""
+        text = str(ex.get('text') or '').strip()
+        if text:
+            self.log(f'  · 내 설명: 전에 받아 적은 글을 써요 ({len(text):,}자)')
+            return text
+        if not ex.get('has_file', True):
+            raise scriptgen.ScriptError('내 설명 파일을 찾을 수 없어요. 새 강의에서 다시 올려 주세요.')
+        work = config.work_dir() / f'explain-{lid}-{int(time.time())}'
+        work.mkdir(parents=True, exist_ok=True)
+        try:
+            name = str(ex.get('name') or 'explain')
+            ext = name.rsplit('.', 1)[-1].lower() if '.' in name and len(name.rsplit('.', 1)[-1]) <= 5 else 'bin'
+            prog(2, '내 설명 파일 받는 중')
+            src = c.download_material(ex['id'], work / f'src.{ext}', on_progress=lambda f: prog(2 + int(f * 6), f'내 설명 파일 받는 중 ({int(f * 100)}%)'))
+            prog(8, '말소리 꺼내는 중')
+            try:
+                tts.run_ffmpeg(['-i', str(src), '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(work / 'audio.wav')])
+            except Exception as e:
+                raise scriptgen.ScriptError(f'내 설명 파일에서 소리를 꺼내지 못했어요. MP4, MOV, M4A, MP3, WAV 파일로 올려 주세요. ({str(e)[:160]})')
+            dur = tts.wav_seconds(work / 'audio.wav')
+            try:
+                segs = stt.transcribe(
+                    work / 'audio.wav',
+                    name=self.settings.get('whisper_model') or 'large-v3-turbo',
+                    progress=lambda f: prog(10 + int(f * 20), f'내 설명을 받아 적는 중 ({int(f * 100)}%)'),
+                    on_msg=lambda m: prog(9, m),
+                    duration=dur,
+                )
+            except stt.STTError as e:
+                raise scriptgen.ScriptError(str(e))
+            # 말이 3초 넘게 끊긴 곳은 줄을 바꿔서 Claude가 설명의 마디를 알아보게 해요
+            lines, last = [], None
+            for x in segs:
+                t = str(x.get('text') or '').strip()
+                if not t:
+                    continue
+                if lines and last is not None and float(x.get('s') or 0) - last < 3:
+                    lines[-1] += ' ' + t
+                else:
+                    lines.append(t)
+                last = float(x.get('e') or 0)
+            text = '\n'.join(lines).strip()
+            if len(text) < 30:
+                raise scriptgen.ScriptError('내 설명 파일에서 말소리를 거의 찾지 못했어요. 소리가 잘 들리는 파일로 다시 올려 주세요.')
+            try:
+                c.material_text(ex['id'], text)
+            except CloudError:
+                pass  # 남기지 못해도 이번 대본은 만들어요
+            self.log(f'  · 내 설명 받아 적기: {int(dur // 60)}분 {int(dur % 60)}초, {len(text):,}자')
+            return text
+        finally:
+            if not self.settings.get('keep_work'):
+                shutil.rmtree(work, ignore_errors=True)
+
     def make_script(self, c, job, prog):
-        prog(3, 'Claude가 지문을 분석하는 중')
+        # 내 설명 영상이나 녹음이 있으면 먼저 받아 적어요 (진행 30%까지), 대본 쓰기는 그 뒤로
+        base = 0
+        if job.get('explain'):
+            job['explain_text'] = self.explain_text(c, job['lecture_id'], job['explain'], prog)
+            base = 30
+        step = (lambda p: base + int(p * (100 - base) / 100)) if base else (lambda p: p)
+        prog(step(3), 'Claude가 지문을 분석하는 중')
         academy = self.academy.get('academy_name') or '우리 학원'
         style = self.academy.get('board_style') or {}
-        script, warnings, usage = scriptgen.generate(job, self.settings, academy, on_progress=lambda p: prog(p, f'Claude가 대본을 쓰는 중 ({p}%)'), style=style, log=self.log,
-                                                      on_review=lambda: prog(4, 'Claude가 자료를 검토하는 중'))
+        script, warnings, usage = scriptgen.generate(job, self.settings, academy, on_progress=lambda p: prog(step(p), f'Claude가 대본을 쓰는 중 ({p}%)'), style=style, log=self.log,
+                                                      on_review=lambda: prog(step(4), 'Claude가 자료를 검토하는 중'), solve=self.academy.get('solve_rules'))
         mat = script.get('material') or {}
         if mat:
             self.log(f'  · 자료 검토: 소제목 {mat.get("headings", 0)}개, 뺀 문장 {len(mat.get("removed") or [])}개, 지운 군더더기 {len(mat.get("cuts") or [])}개')
@@ -297,7 +514,8 @@ class Engine:
             with sync_playwright() as pw:
                 browser = media.launch_browser(pw, s)
                 try:
-                    ctx, page, info = media.open_board(browser, c.origin, script, opts)
+                    # 자막을 쓰는 강의는 화면 아래 띠를 자막 자리로 비워 둬요 (1.12.2, 원장님 11/22 '그래 써'). 예전 사이트는 이 값을 모르고 지나가요
+                    ctx, page, info = media.open_board(browser, c.origin, script, {**opts, 'capSafe': options.get('captions', True) is not False})
                     for p in info.get('problems') or []:
                         self.log(f'  · {p.get("n")}번 문장 표시 "{p.get("text")}" — {p.get("why")}', 'warn')
                     tl = media.build_timeline(script, audio, info['cams'], info['order'], info.get('durs'), captions=options.get('captions', True) is not False, generic=generic)
@@ -336,11 +554,15 @@ class Engine:
     def handle_task(self, c, task):
         tid, kind, lid = task['id'], task['kind'], task['lecture_id']
         title = task.get('title') or ''
-        label = {'transcribe': '자막', 'summarize': 'AI 요약', 'quiz': '확인 문제', 'bank': '문제 은행', 'read': '사진에서 지문 읽기', 'ltwrite': '레벨테스트 라이팅 채점'}.get(kind, kind)
+        label = {'transcribe': '자막', 'summarize': 'AI 요약', 'quiz': '확인 문제', 'bank': '문제 은행', 'read': '사진에서 지문 읽기', 'ltwrite': '레벨테스트 라이팅 채점',
+                 'listen_check': '녹음 확인', 'listen_build': '듣기 평가', 'listen_tts': '듣기 음원', 'listen_fetch': 'EBS 듣기 음원 받기', 'claude_json': '단어 자료'}.get(kind, kind)
         self.job = {'id': lid, 'title': title, 'stage': kind, 'pct': 0, 'msg': '시작했어요', 'started': time.time()}
-        self.status = f'레벨테스트 라이팅 채점하는 중: {title}' if kind == 'ltwrite' else f'{label} 만드는 중: {title}'
+        self.beat_on = ('task', tid)
+        self.status = f'레벨테스트 라이팅 채점하는 중: {title}' if kind == 'ltwrite' else f'학생 녹음 확인하는 중: {title}' if kind == 'listen_check' else f'EBS 듣기 음원 받는 중: {title}' if kind == 'listen_fetch' else f'{label} 만드는 중: {title}'
         if kind == 'ltwrite':
             self.log(f'{title} 레벨테스트 라이팅 채점을 시작해요.')
+        elif kind == 'listen_check':
+            self.log(f'{title}을 시작해요.')
         else:
             self.log(f'[{lid}번] {title} — {label} 만들기를 시작해요.' if lid else f'{label}를 시작해요.')
 
@@ -363,6 +585,16 @@ class Engine:
                 self.read_material(c, task, prog)
             elif kind == 'ltwrite':
                 self.score_writing(c, task, prog)
+            elif kind == 'listen_check':
+                listen.check(c, task, self.settings, prog, log=self.log)
+            elif kind == 'listen_build':
+                listen.build(c, task, self.settings, prog, log=self.log)
+            elif kind == 'listen_tts':
+                listen.make_audio(c, task, self.settings, prog, log=self.log)
+            elif kind == 'listen_fetch':
+                listen.fetch_audio(c, task, self.settings, prog, log=self.log)
+            elif kind == 'claude_json':
+                ask.run(c, task, self.settings, prog, log=self.log)
             else:
                 raise media.MediaError(f'모르는 작업이에요: {kind}')
             self.done_count += 1
@@ -372,14 +604,19 @@ class Engine:
             if kind == 'read':
                 c.task_fail(tid, str(e))  # 선생님이 사진을 지웠으면 기다리지 않게 실패로 알려요
         except (stt.STTError, scriptgen.ScriptError, media.MediaError, tts.TTSError, CloudError) as e:
-            self.log(f'{tag}{label} 실패: {e}', 'error')
-            c.task_fail(tid, str(e))
+            if claude.is_credit_error(e):
+                self.log(f'{tag}{label}: Claude API 크레딧이 없어서 다시 차례를 기다려요.', 'warn')
+                self.hold_for_credit(c, ('task', tid), e)
+            else:
+                self.log(f'{tag}{label} 실패: {e}', 'error')
+                c.task_fail(tid, str(e))
         except Exception as e:
             self.log(f'{tag}{label} 실패: {e}\n{traceback.format_exc()}', 'error')
             c.task_fail(tid, f'제작 엔진에서 문제가 생겼어요: {e}')
         finally:
+            self.beat_on = None
             self.job = None
-            self.status = '대기 중'
+            self.status = self.idle_status()
 
     def make_subtitle(self, c, task, prog):
         lid = task['lecture_id']
@@ -426,7 +663,7 @@ class Engine:
         prog(100, '완성')
 
     def read_material(self, c, task, prog):
-        out = reader.read(task.get('files') or [], c.material, self.settings, on_progress=prog, log=self.log)
+        out = reader.read(task.get('files') or [], c.material, self.settings, on_progress=prog, log=self.log, mode=task.get('mode') or 'passage')
         self.log(f'  · 지문 {len(out["passage"])}자를 읽었어요' + (f' ({out["note"]})' if out.get('note') else ''))
         c.task_done(task['id'], read=out)
         prog(100, '완성')

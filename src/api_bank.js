@@ -1,7 +1,7 @@
 // 문제 은행과 그것으로 내는 것들(숙제, 출력용 숙제지, 모의고사), 그리고 선생님이 올린 자료(교과서 사진, 문제 자료)
-import { HttpError, json, readJson, str, int, now, safeParse, getSettings, logoUrl } from './util.js';
-import { readQuiz, publicQuiz, reviewQuiz, gradeAll, attemptOut, autoGrade, isOk } from './quiz.js';
-import { bankRows, rowItem, usage, reserved, seenBy, drawHomework, drawPrint, drawMock, queueBank, homeworkOf, sortSet, ensureHomework, BANK_WANT, HW_PLAN, PRINT_PLAN, MOCK_N } from './bank.js';
+import { HttpError, json, readJson, str, int, now, safeParse, getSettings, logoUrl, quietOf, asgFor } from './util.js';
+import { readQuiz, publicQuiz, reviewQuiz, gradeAll, attemptOut, autoGrade, isOk, saveAttempt, setCell } from './quiz.js';
+import { bankRows, rowItem, usage, reserved, seenBy, drawHomework, drawPrint, drawMock, queueBank, homeworkOf, sortSet, ensureHomework, BANK_WANT, HW_PLAN, PRINT_PLAN, MOCK_N, BANK_AREAS } from './bank.js';
 import { canSeeLecture } from './api_student.js';
 import { serveObject } from './media.js';
 
@@ -15,14 +15,17 @@ const FILE_TYPES = {
 };
 const MAX_FILE = 20 * 1024 * 1024;
 const ORPHAN_DAYS = 3;
+// 내 설명 영상이나 녹음 (1.8.0): 조각으로 나눠 올려요. 2GB까지
+const MAX_EXPLAIN = 2 * 1024 * 1024 * 1024;
+const EXPLAIN_KEY = /^materials\/explain-[\w-]+\.[a-z0-9]{2,5}$/;
 
 function materialOut(r) {
   return { id: r.id, lecture_id: r.lecture_id, purpose: r.purpose, name: r.name, mime: r.mime, size: r.size, has_file: !!r.key, text: r.key ? undefined : r.text, created_at: r.created_at };
 }
 
-// 강의를 만들지 않고 남은 교과서 사진은 며칠 뒤 지워요
+// 강의를 만들지 않고 남은 교과서 사진과 내 설명 파일은 며칠 뒤 지워요
 async function dropOrphans(env) {
-  const { results } = await env.DB.prepare("SELECT id, key FROM materials WHERE lecture_id IS NULL AND purpose = 'passage' AND created_at < ?").bind(now() - ORPHAN_DAYS * 86400).all();
+  const { results } = await env.DB.prepare("SELECT id, key FROM materials WHERE lecture_id IS NULL AND purpose IN ('passage','explain') AND created_at < ?").bind(now() - ORPHAN_DAYS * 86400).all();
   for (const r of results) {
     if (r.key) await env.BUCKET.delete(r.key);
     await env.DB.prepare('DELETE FROM materials WHERE id = ?').bind(r.id).run();
@@ -54,7 +57,8 @@ async function lectureOr404(env, id, cols = 'id, title, source, status') {
 }
 
 async function lastBankTask(env, lectureId) {
-  return env.DB.prepare("SELECT id, status, progress, progress_msg, error, created_at FROM tasks WHERE lecture_id = ? AND kind = 'bank' ORDER BY id DESC LIMIT 1").bind(lectureId).first();
+  const t = await env.DB.prepare("SELECT id, status, progress, progress_msg, error, created_at, claimed_at, updated_at FROM tasks WHERE lecture_id = ? AND kind = 'bank' ORDER BY id DESC LIMIT 1").bind(lectureId).first();
+  return t && { id: t.id, status: t.status, progress: t.progress, progress_msg: t.progress_msg, error: t.error, created_at: t.created_at, quiet: quietOf(t.status, t.claimed_at || t.updated_at) };
 }
 
 // ---------------------------------------------------------------- 예전 강의에 확인 문제와 숙제 한 번에 만들기
@@ -119,7 +123,9 @@ export async function handleBankAdmin(request, env, path, user) {
     if (m === 'POST') {
       if (!l.script && !l.transcript && !l.passage) throw new HttpError(400, '문제를 만들 지문이나 자막이 없어요.');
       const b = await readJson(request);
-      const r = await queueBank(env, id, { want: { mc: Math.min(40, Math.max(6, int(b.mc, BANK_WANT.mc))), sa: Math.min(12, Math.max(0, int(b.sa, BANK_WANT.sa))) } });
+      // types: 선생님이 고른 객관식 유형만 만들기 (11/11, 엔진 1.11.8부터. 예전 엔진은 무시하고 모든 유형을 만들어요)
+      const types = Array.isArray(b.types) ? [...new Set(b.types.map((x) => String(x)))].filter((x) => BANK_AREAS.includes(x) && x !== 'content').slice(0, 20) : [];
+      const r = await queueBank(env, id, { want: { mc: Math.min(40, Math.max(6, int(b.mc, BANK_WANT.mc))), sa: Math.min(12, Math.max(0, int(b.sa, BANK_WANT.sa))), ...(types.length ? { types } : {}) } });
       if (!r) throw new HttpError(409, '이 강의에는 문제가 충분히 쌓여 있어요.');
       return json({ ok: true, ...r });
     }
@@ -180,7 +186,7 @@ export async function handleBankAdmin(request, env, path, user) {
         await env.DB.prepare(
           `SELECT u.id, u.name, c.name AS class_name FROM assignments a JOIN users u ON u.class_id = a.class_id AND u.role = 'student' AND u.active = 1
              JOIN classes c ON c.id = a.class_id
-            WHERE a.lecture_id = ? AND c.archived = 0 AND NOT EXISTS (SELECT 1 FROM hw_attempts ha WHERE ha.user_id = u.id AND ha.lecture_id = a.lecture_id AND ha.hw_ver = ?)
+            WHERE a.lecture_id = ? AND c.archived = 0 AND ${asgFor('a', 'u.id')} AND NOT EXISTS (SELECT 1 FROM hw_attempts ha WHERE ha.user_id = u.id AND ha.lecture_id = a.lecture_id AND ha.hw_ver = ?)
             ORDER BY c.name, u.name`,
         )
           .bind(id, hw.ver)
@@ -215,12 +221,12 @@ export async function handleBankAdmin(request, env, path, user) {
       const b = await readJson(request);
       const i = int(b.i, -1);
       if (i < 0 || i >= hw.items.length) throw new HttpError(400, '문항 번호가 올바르지 않아요.');
-      const results = safeParse(r.results, []) || [];
       const answers = safeParse(r.answers, []) || [];
-      results[i] = b.ok === true ? 2 : b.ok === false ? 3 : autoGrade(hw.items[i], answers[i] ?? null);
-      const score = hw.items.filter((_, k) => isOk(results[k])).length;
-      await env.DB.prepare('UPDATE hw_attempts SET results = ?, score = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(results), score, now(), aid).run();
-      return json({ ok: true, results, score });
+      const val = b.ok === true ? 2 : b.ok === false ? 3 : autoGrade(hw.items[i], answers[i] ?? null);
+      // 그 칸 하나만 바꿔요 (다른 칸을 동시에 바꿔도 덮지 않게, 그사이 정답이 고쳐졌으면 409)
+      const out = await setCell(env, { table: 'hw_attempts', col: 'homework', ver: 'hw_ver' }, aid, hw.ver, i, val, hw.items[i]);
+      if (!out) throw new HttpError(409, '그사이 숙제가 바뀌었어요. 창을 다시 열어 주세요.');
+      return json({ ok: true, ...out });
     }
   }
 
@@ -350,10 +356,55 @@ export async function handleBankAdmin(request, env, path, user) {
     if (!ids.length) throw new HttpError(400, '읽을 사진이나 PDF를 골라 주세요.');
     const { results } = await env.DB.prepare(`SELECT id FROM materials WHERE key IS NOT NULL AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
     if (results.length !== ids.length) throw new HttpError(404, '자료 파일을 찾을 수 없어요. 다시 올려 주세요.');
+    // 읽는 방법 (1.7.0): passage 지문만, mock 지문과 문제, dialogue 대화문, grammar 인쇄된 글 그대로(문법 자료·문제), reference 해설지 그대로 (1.8.0)
+    const mode = ['mock', 'dialogue', 'grammar', 'reference'].includes(b.mode) ? b.mode : 'passage';
     const r = await env.DB.prepare("INSERT INTO tasks (kind, lecture_id, status, payload, created_at, updated_at) VALUES ('read', NULL, 'queued', ?, ?, ?)")
-      .bind(JSON.stringify({ ids }), now() - 60, now()) // 사진 읽기는 선생님이 기다리고 있어서 먼저 해요
+      .bind(JSON.stringify({ ids, mode }), now() - 60, now()) // 사진 읽기는 선생님이 기다리고 있어서 먼저 해요
       .run();
     return json({ ok: true, task_id: r.meta.last_row_id });
+  }
+  // 내 설명 영상이나 녹음 올리기 (1.8.0): 시작 → 조각(8MB씩) → 끝. 끝나면 자료(purpose = explain)가 생겨요
+  if (path === '/api/admin/materials/up/start' && m === 'POST') {
+    const b = await readJson(request);
+    const mime = str(b.mime, 100).toLowerCase();
+    if (!/^(audio|video)\/[\w.+-]+$/.test(mime)) throw new HttpError(400, '영상이나 녹음 파일만 올릴 수 있어요.');
+    if (int(b.size) > MAX_EXPLAIN) throw new HttpError(400, '파일이 너무 커요 (2GB까지). 휴대폰 녹음 파일이나 짧게 자른 영상을 올려 주세요.');
+    const ext = ((str(b.name, 200).match(/\.([A-Za-z0-9]{2,5})$/) || [])[1] || mime.split('/')[1].replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin').toLowerCase();
+    const key = `materials/explain-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext.length >= 2 ? ext : 'bin'}`;
+    const up = await env.BUCKET.createMultipartUpload(key, { httpMetadata: { contentType: mime } });
+    return json({ key, uploadId: up.uploadId });
+  }
+  if (path === '/api/admin/materials/up/part' && m === 'PUT') {
+    const key = url.searchParams.get('key') || '';
+    const uploadId = url.searchParams.get('uploadId') || '';
+    const n = int(url.searchParams.get('n'));
+    if (!EXPLAIN_KEY.test(key) || !uploadId || !n || n > 10000) throw new HttpError(400, '조각 정보가 올바르지 않아요.');
+    const part = await env.BUCKET.resumeMultipartUpload(key, uploadId).uploadPart(n, request.body);
+    return json({ partNumber: part.partNumber, etag: part.etag });
+  }
+  if (path === '/api/admin/materials/up/complete' && m === 'POST') {
+    const b = await readJson(request);
+    const key = str(b.key, 300);
+    if (!EXPLAIN_KEY.test(key)) throw new HttpError(400, '조각 정보가 올바르지 않아요.');
+    const obj = await env.BUCKET.resumeMultipartUpload(key, str(b.uploadId, 500)).complete((Array.isArray(b.parts) ? b.parts : []).map((p) => ({ partNumber: int(p.partNumber), etag: str(p.etag, 200) })));
+    const mime = /^(audio|video)\/[\w.+-]+$/.test(str(b.mime, 100).toLowerCase()) ? str(b.mime, 100).toLowerCase() : 'application/octet-stream';
+    const r = await env.DB.prepare("INSERT INTO materials (lecture_id, purpose, name, mime, size, key, created_at, updated_at) VALUES (NULL, 'explain', ?, ?, ?, ?, ?, ?)")
+      .bind(str(b.name, 120) || '내 설명', mime, obj.size, key, now(), now())
+      .run();
+    await dropOrphans(env);
+    return json({ ok: true, material: materialOut(await env.DB.prepare('SELECT * FROM materials WHERE id = ?').bind(r.meta.last_row_id).first()) });
+  }
+  if (path === '/api/admin/materials/up/abort' && m === 'POST') {
+    const b = await readJson(request);
+    const key = str(b.key, 300);
+    if (EXPLAIN_KEY.test(key)) {
+      try {
+        await env.BUCKET.resumeMultipartUpload(key, str(b.uploadId, 500)).abort();
+      } catch {
+        /* 이미 끝났거나 없는 업로드 */
+      }
+    }
+    return json({ ok: true });
   }
   if (path === '/api/admin/materials/attach' && m === 'POST') {
     // 사진으로 만든 강의에 그 사진들을 붙여 둬요 (강의 화면에서 보고 지울 수 있게)
@@ -378,9 +429,10 @@ export async function handleBankAdmin(request, env, path, user) {
     if (!mm[2] && m === 'GET') return json({ material: { ...materialOut(r), text: r.text } });
   }
   if ((mm = path.match(/^\/api\/admin\/tasks\/(\d+)$/)) && m === 'GET') {
-    const t = await env.DB.prepare('SELECT id, kind, lecture_id, status, progress, progress_msg, error, result FROM tasks WHERE id = ?').bind(int(mm[1])).first();
+    const t = await env.DB.prepare('SELECT id, kind, lecture_id, status, progress, progress_msg, error, result, claimed_at, updated_at FROM tasks WHERE id = ?').bind(int(mm[1])).first();
     if (!t) throw new HttpError(404, '작업을 찾을 수 없어요.');
-    return json({ task: { ...t, result: safeParse(t.result, null) } });
+    const { claimed_at, updated_at, ...rest } = t;
+    return json({ task: { ...rest, result: safeParse(t.result, null), quiet: quietOf(t.status, claimed_at || updated_at) } });
   }
   return null;
 }
@@ -432,13 +484,9 @@ export async function handleBankStudent(request, env, path, user) {
     if (user.role === 'admin') return json({ quiz: reviewQuiz(hw), attempt: { id: 0, score: g.score, total: g.total, created_at: now(), answers: g.answers, results: g.results }, preview: true });
     const old = await getAttempt();
     if (old) return json({ quiz: reviewQuiz(hw), attempt: attemptOut(old), already: true });
-    await env.DB.prepare(
-      `INSERT INTO hw_attempts (user_id, lecture_id, hw_ver, answers, results, score, total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, lecture_id, hw_ver) DO NOTHING`,
-    )
-      .bind(user.id, id, hw.ver, JSON.stringify(g.answers), JSON.stringify(g.results), g.score, g.total, now(), now())
-      .run();
-    return json({ quiz: reviewQuiz(hw), attempt: attemptOut(await getAttempt()) });
+    // 채점에 쓴 숙제가 저장할 때도 그대로일 때만 넣어요 (그사이 선생님이 정답을 고쳤으면 새 정답으로 다시 채점)
+    const used = await saveAttempt(env, { table: 'hw_attempts', col: 'homework', ver: 'hw_ver' }, user.id, id, l.homework, b.answers);
+    return json({ quiz: reviewQuiz(used), attempt: attemptOut(await getAttempt()) });
   }
 
   // ---------------------------------------------------------------- 모의고사 (풀 때마다 새로 뽑아요)

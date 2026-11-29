@@ -1,0 +1,95 @@
+/* 아이비 그래머 인쇄 (A4): 화면 위쪽 막대는 인쇄할 때 빠져요. 쪽 여백은 @page 로 둬서 둘째 쪽부터도 여백이 같아요 */
+:root { --ink: #17201b; --muted: #69736d; --line: #d9ded8; --board: #1e3a2f; --green: #22764f; --amber: #8a6400; --soft: #f3f5f2; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #e9ece8; color: var(--ink); font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+.gp-bar { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line); }
+.gp-bar-in { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 18px; max-width: 980px; margin: 0 auto; }
+.gp-bar-in > b { font-size: 15px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-docs { display: flex; gap: 4px; flex-wrap: wrap; }
+.gp-docs a { padding: 6px 11px; border-radius: 8px; font-size: 13.5px; font-weight: 650; color: var(--muted); text-decoration: none; }
+.gp-docs a:hover { background: #f1f3f0; color: var(--ink); }
+.gp-docs a.on { background: var(--board); color: #f3f2ea; }
+.gp-sp { flex: 1; }
+.gp-opt { font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
+.gp-opt[hidden] { display: none; }
+.gp-opt select { font: inherit; padding: 4px 6px; border-radius: 7px; border: 1px solid var(--line); }
+.gp-btn { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--line); background: #fff; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--ink); text-decoration: none; }
+.gp-btn.pri { background: var(--board); border-color: var(--board); color: #f3f2ea; }
+.gp-btn:disabled { opacity: 0.4; cursor: default; }
+.gp-msg { max-width: 980px; margin: 0 auto; padding: 0 18px 10px; font-size: 13px; color: var(--muted); }
+main { padding: 24px 0 60px; }
+.gp-page { width: 210mm; margin: 0 auto 18px; background: #fff; padding: 12mm 12mm 14mm; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08); }
+
+/* 머리 */
+.gp-head { border-bottom: 2px solid var(--ink); padding-bottom: 7px; margin-bottom: 12px; display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; align-items: end; }
+.gp-ac { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); font-weight: 650; }
+.gp-ac img { height: 20px; }
+.gp-head h1 { margin: 2px 0 0; font-size: 19px; letter-spacing: -0.4px; }
+.gp-sub { font-size: 12px; color: var(--muted); grid-column: 1; }
+.gp-who { grid-column: 2; grid-row: 2 / 4; display: flex; gap: 12px; font-size: 12.5px; align-items: flex-end; }
+.gp-who i { display: inline-block; width: 22mm; border-bottom: 1px solid var(--ink); }
+.gp-note { font-size: 12px; color: var(--ink); background: var(--soft); border-radius: 6px; padding: 6px 9px; margin: -4px 0 12px; }
+
+/* 문항: 그림이 좁으면 한 줄에 둘, 넓으면 한 줄에 하나 */
+.gp-flow { display: flex; flex-wrap: wrap; gap: 5mm 4mm; align-items: flex-start; }
+.gp-q { display: flex; gap: 2.5mm; break-inside: avoid; max-width: 100%; }
+.gp-q.half, .gp-card.half { width: calc(50% - 2mm); }
+.gp-q.full, .gp-card.full { width: 100%; }
+.gp-qn { flex-shrink: 0; width: 7mm; height: 7mm; border-radius: 50%; background: var(--board); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 750; margin-top: 1px; }
+.gp-qb { min-width: 0; display: flex; flex-direction: column; gap: 2mm; }
+.gp-qb img, .gp-slice { display: block; max-width: 100%; height: auto; }
+.gp-inst { font-size: 11.5px; color: var(--muted); }
+.gp-ans { font-size: 12px; display: flex; gap: 6px; align-items: flex-end; margin-top: 1mm; }
+.gp-ans i { flex: 1; border-bottom: 1px solid var(--ink); min-width: 40mm; height: 5mm; }
+.gp-missing { font-size: 11.5px; color: var(--muted); background: var(--soft); border-radius: 6px; padding: 8px 10px; }
+
+/* 정답지 */
+.gp-key { display: flex; flex-direction: column; gap: 5mm; }
+.gp-k { break-inside: avoid; border-bottom: 1px dashed var(--line); padding-bottom: 4mm; }
+.gp-k.long { break-inside: auto; }
+.gp-kh { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 12.5px; margin-bottom: 2mm; }
+.gp-kh b { font-size: 14px; }
+.gp-kh span { color: var(--muted); }
+.gp-tag { font-size: 11px; font-weight: 750; padding: 1px 7px; border-radius: 5px; background: #e3f1e8; color: var(--green); }
+.gp-tag.none { background: #fbf1d0; color: var(--amber); }
+.gp-tag.unit { background: #e8eef2; color: #3e5f75; }
+.gp-warn { font-size: 12px; color: #a3401f; margin: 0 0 2mm; }
+.gp-kimg img, .gp-kimg .gp-slice { margin-bottom: 2mm; }
+.gp-ktext { font-size: 12px; line-height: 1.6; white-space: pre-wrap; margin: 0; }
+.gp-small img { opacity: 0.92; }
+
+/* 개념 정리 */
+.gp-rels { font-size: 12px; margin: 0 0 6mm; padding: 3mm 4mm; background: var(--soft); border-radius: 6px; }
+.gp-rels b { display: block; margin-bottom: 1mm; font-size: 12.5px; }
+.gp-rels div { margin: 0.6mm 0; }
+.gp-concept { margin-bottom: 7mm; }
+.gp-concept h2 { font-size: 15px; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: baseline; }
+.gp-concept h2 span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.gp-card { break-inside: avoid; max-width: 100%; }
+.gp-card .gp-ct { font-size: 11.5px; color: var(--muted); margin-bottom: 1.5mm; font-weight: 650; }
+
+@media screen and (max-width: 860px) {
+  .gp-page { width: auto; margin: 0 10px 14px; padding: 18px 14px; }
+}
+@media print {
+  @page { size: A4; margin: 11mm 11mm 12mm; }
+  html, body { background: #fff; }
+  .gp-bar { display: none; }
+  main { padding: 0; }
+  .gp-page { width: auto; box-shadow: none; margin: 0; padding: 0; }
+}
+
+/* 정답 */
+.gp-kans { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13.5px; margin: 0 0 1.5mm; }
+.gp-kans b { font-size: 12px; color: var(--green); }
+.gp-kans span { font-weight: 750; }
+.gp-kans i { font-style: normal; color: var(--muted); font-weight: 400; }
+.gp-kans em { font-style: normal; }
+.gp-kwork { color: var(--muted); margin-bottom: 2mm; }
+.gp-quick { border-collapse: collapse; width: 100%; margin: 0 0 6mm; }
+.gp-quick th, .gp-quick td { border: 1px solid var(--line); padding: 4px 3px; text-align: center; font-size: 12px; }
+.gp-quick th { background: var(--soft); width: 10%; font-weight: 700; }
+.gp-quick td { font-weight: 750; color: var(--board); }
+
+/* 선생님이 글자로 고쳐 쓴 문제 (11/11) */
+.gp-typed { white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.6; color: #000; }

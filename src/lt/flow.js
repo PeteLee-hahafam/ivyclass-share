@@ -246,12 +246,18 @@ export function summaryOf(a) {
 }
 
 // 어머니께 보낼 문구 (카카오톡에 붙여 넣어요)
-export function messageText(a, academy, phone) {
+export function messageText(a, academy, phone, history) {
   const ov = a.overall;
   const st = a.student;
   const lines = [`[${academy}] ${st.name} 학생 영어 레벨테스트 결과를 보내 드려요.`, ''];
   if (ov) lines.push(`종합: ${ov.level > 0 ? LT_LEVELS[ov.level].name : '기초'} 수준 (CEFR ${ov.cefr})`);
   lines.push(a.order.map((k) => `${LT_MODNAME[k]} ${a.mods[k].level == null ? '채점 전' : ltLvShort(a.mods[k].level)}`).join(', '));
+  const h0 = (history || [])[0];
+  if (ov && h0 && h0.overall != null) {
+    const [y, m, d] = h0.date.split('-').map(Number);
+    const name = (v) => (v > 0 ? LT_LEVELS[v].name : '기초');
+    lines.push(ov.level === h0.overall ? `지난 결과(${y}년 ${m}월 ${d}일)와 종합 수준이 같아요.` : `지난 결과(${y}년 ${m}월 ${d}일) ${name(h0.overall)} 수준에서 이번 ${name(ov.level)} 수준이 됐어요.`);
+  }
   if (a.mods.read || ov) {
     const lv = a.mods.read ? a.mods.read.level : ov.level;
     lines.push(`책 고를 때 참고: 렉사일 ${ltLexText(lv)}, AR ${ltArText(lv)}`);

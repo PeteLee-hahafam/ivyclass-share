@@ -5,7 +5,7 @@ import time
 
 import requests
 
-from . import VERSION
+from . import VERSION, kinds
 
 PART = 8 * 1024 * 1024
 
@@ -19,6 +19,15 @@ class CloudError(Exception):
 
 class LectureGone(CloudError):
     """선생님이 강의를 지웠을 때."""
+
+
+# 일하는 동안 이 간격(초)으로 지금 진행을 다시 보내요 (1.6.2부터). 강의실 사이트는 /next 에서 이 값을 받으면
+# 10분 넘게 소식이 없는 작업을 엔진이 멈춘 것(꺼짐, 잠듦, 인터넷 끊김)으로 보고 다시 줄을 세워요. 예전 엔진은 3시간을 기다려요
+BEAT = 60
+
+TASK_KINDS = ('transcribe', 'summarize', 'quiz', 'bank', 'read', 'ltwrite', 'listen_check', 'listen_build', 'listen_tts', 'listen_fetch', 'claude_json')
+# Claude 를 부르는 작업 (강의 대본도 마찬가지). Claude API 크레딧을 기다리는 동안에는 받지 않아요 (1.6.4)
+CLAUDE_KINDS = ('summarize', 'quiz', 'bank', 'read', 'ltwrite', 'listen_build', 'claude_json')
 
 
 class Cloud:
@@ -60,13 +69,35 @@ class Cloud:
         raise last
 
     # ------------------------------------------------------------ 상태
-    def hello(self, status, voice='', host=''):
-        return self._req('POST', '/api/engine/hello', json={'version': VERSION, 'status': status, 'voice': voice, 'host': host or os.environ.get('COMPUTERNAME', '')})
+    def hello(self, status, voice='', host='', wait=''):
+        """wait='credit': Claude API 크레딧을 기다리는 중이에요. 강의실 화면이 충전 안내를 보여 줘요"""
+        return self._req('POST', '/api/engine/hello', json={'version': VERSION, 'status': status, 'voice': voice, 'host': host or os.environ.get('COMPUTERNAME', ''), 'wait': wait})
 
-    def next_job(self):
-        """(강의 작업, 자막·요약 작업) 중 하나를 받아요."""
-        r = self._req('POST', '/api/engine/next', json={'kinds': ['transcribe', 'summarize', 'quiz', 'bank', 'read', 'ltwrite']})
+    def next_job(self, wait='', resume=False):
+        """(강의 작업, 자막·요약 작업) 중 하나를 받아요.
+
+        wait='credit': Claude API 크레딧을 기다리는 중이라 Claude 가 필요 없는 일(영상 만들기, 자막)만 받아요.
+        resume: 엔진을 새로 켰거나 크레딧이 다시 생겼어요. 사이트가 크레딧 때문에 멈춘 작업을 다시 줄 세워요.
+        """
+        body = {'kinds': [k for k in TASK_KINDS if not (wait == 'credit' and k in CLAUDE_KINDS)], 'beat': BEAT,
+                # 만들 줄 아는 강의 종류 (1.7.0). 사이트는 이 목록에 없는 종류의 강의를 새 엔진이 올 때까지 남겨 둬요
+                'lkinds': sorted(kinds.NAMES),
+                # 만들 줄 아는 강의 자료 (1.8.0): 내 설명 영상이나 녹음(explain), 참고 풀이(ref)
+                'lfeat': ['explain', 'ref']}
+        if wait:
+            body['wait'] = wait
+        if resume:
+            body['resume'] = 1
+        r = self._req('POST', '/api/engine/next', json=body)
         return r.get('job'), r.get('task')
+
+    def wait_lecture(self, lid, reason='credit'):
+        """Claude API 크레딧이 없어서 대본을 못 만든 강의를 실패로 두지 않고 다시 줄 세워요 (1.6.4)"""
+        return self._req('POST', f'/api/engine/lectures/{lid}/wait', json={'reason': reason})
+
+    def wait_task(self, tid, reason='credit'):
+        """Claude API 크레딧이 없어서 못 만든 요약·문제 작업을 다시 줄 세워요 (1.6.4)"""
+        return self._req('POST', f'/api/engine/tasks/{tid}/wait', json={'reason': reason})
 
     def progress(self, lid, pct, msg, force=False):
         now = time.time()
@@ -144,6 +175,30 @@ class Cloud:
         if r.status_code >= 400:
             raise CloudError(f'자료 파일을 받지 못했어요 ({r.status_code}).', r.status_code)
         return r.content
+
+    def download_material(self, mid, path, on_progress=None):
+        """선생님이 올린 큰 자료 파일(내 설명 영상이나 녹음)을 파일로 받아요 (1.8.0)."""
+        try:
+            with self.s.get(f'{self.origin}/api/engine/materials/{int(mid)}/file', stream=True, timeout=(20, 300)) as r:
+                if r.status_code == 404:
+                    raise CloudError('내 설명 파일을 찾을 수 없어요. 새 강의에서 다시 올려 주세요.', 404)
+                if r.status_code >= 400:
+                    raise CloudError(f'내 설명 파일을 받지 못했어요 ({r.status_code}).', r.status_code)
+                total = int(r.headers.get('Content-Length') or 0)
+                got = 0
+                with open(path, 'wb') as f:
+                    for chunk in r.iter_content(1024 * 1024):
+                        f.write(chunk)
+                        got += len(chunk)
+                        if on_progress and total:
+                            on_progress(got / total)
+        except requests.RequestException as e:
+            raise CloudError(f'내 설명 파일을 받는 중에 연결이 끊겼어요 ({e.__class__.__name__}).')
+        return path
+
+    def material_text(self, mid, text):
+        """받아 적은 내 설명 글을 사이트에 남겨요. 대본을 다시 만들 때 다시 받아 적지 않아요 (1.8.0)."""
+        return self._req('PUT', f'/api/engine/materials/{int(mid)}/text', json={'text': text}, tries=2, timeout=60)
 
     # ------------------------------------------------------------ 학생 이름 목소리
     def names_missing(self):

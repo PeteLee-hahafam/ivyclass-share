@@ -6,6 +6,7 @@ import { html, useState, useEffect, useRef, api, Icon, Btn, Field, Switch, Modal
 import { QuizItem, AREA, CIRC, MARKS } from './quizview.js';
 import { AnswerModal } from './bankcards.js';
 import { DuePicker, ymd, daysLater, endOfDay } from './due.js';
+import { MockPicker, MockPoolCard } from './qbank.js';
 
 const LEVELS = [['mid1', '중1'], ['mid2', '중2'], ['mid3', '중3'], ['high1', '고1'], ['high2', '고2'], ['high3', '고3']];
 const LEVEL_NAME = Object.fromEntries(LEVELS);
@@ -19,7 +20,7 @@ const pctOf = (s, t) => (t ? Math.round((s / t) * 100) : 0);
 const toneOf = (p) => (p >= 80 ? 'good' : p < 60 ? 'low' : '');
 const typeText = (c) => [c.mc ? `객관식 ${c.mc}` : '', c.sa ? `서술형 ${c.sa}` : ''].filter(Boolean).join(', ') || '문제 없음';
 const areaText = (it) => (it.type === 'sa' ? `서술형, ${SA_KIND[it.kind] || '단답'}` : AREA[it.area] || '객관식');
-const srcText = (src) => (!src ? '' : `${src.t || '지운 강의'}, ${src.k === 'quiz' ? `확인 문제 ${src.n}번` : '문제 은행'}`);
+const srcText = (src) => (!src ? '' : src.k === 'mock' ? `${src.t}, 기출 원문제` : src.k === 'qb' ? src.t || '모아 둔 기출·변형 문제' : `${src.t || '지운 강의'}, ${src.k === 'quiz' ? `확인 문제 ${src.n}번` : '문제 은행'}`);
 const printExam = (hash) => window.open(`/print.html#${hash}`, '_blank');
 
 // 문제 한 줄 아래에 보일 짧은 설명 (같은 지문 문제는 물음이 같아서 보기로 구별해요)
@@ -35,7 +36,7 @@ export function ExamsPage() {
   return html`<div class="page">
     <button class="crumb" onClick=${() => go('/lectures')}><${Icon} name="chevronLeft" size="sm" />강의</button>
     <div class="ph"><div><h1>시험</h1><div class="sub">확인 문제와 문제 은행에서 골라 만든 시험이에요. 인쇄해서 종이로 보거나, 반에 내서 학생 앱에서 풀게 해요.</div></div>
-      <div class="actions"><a class="btn primary" href="#/exams/new"><${Icon} name="plus" />시험 만들기</a></div></div>
+      <div class="actions"><a class="btn soft" href="#/exams/qbank"><${Icon} name="upload" />기출·변형 문제 모음</a><a class="btn primary" href="#/exams/new"><${Icon} name="plus" />시험 만들기</a></div></div>
     ${loading && !data ? html`<${Skel} h=${84} /><${Skel} h=${84} />`
       : list.length ? html`<section class="panel"><ul class="rows">${list.map((e) => html`<li class="click ex-row" onClick=${() => go(`/exams/${e.id}`)}>
           <div class="ex-main">
@@ -54,8 +55,8 @@ const quizEntry = (p, it) => ({ key: `q:${p.lecture.id}:${p.quiz.ver}:${it.no}`,
 const bankEntry = (p, it) => ({ key: `b:${it.bank_id}`, pick: { k: 'bank', l: p.lecture.id, id: it.bank_id }, item: it, l: p.lecture.id, t: p.lecture.title, src: 'bank', ord: it.bank_id });
 function snapEntry(examId, it) {
   const s = it.src || {};
-  const key = s.k === 'bank' ? `b:${s.id}` : s.k === 'quiz' ? `q:${s.l}:${s.v}:${s.n}` : `x:${examId}:${it.no}`;
-  return { key, pick: { k: 'exam', e: examId, n: it.no }, item: it, l: s.l || 0, t: s.t || '', src: s.k || 'exam', ord: s.k === 'quiz' ? s.n : s.k === 'bank' ? s.id : 1e9 + it.no };
+  const key = s.k === 'bank' ? `b:${s.id}` : s.k === 'quiz' ? `q:${s.l}:${s.v}:${s.n}` : s.k === 'qb' ? `u:${s.id}` : s.k === 'mock' ? `m:${s.m}:${s.n}` : `x:${examId}:${it.no}`;
+  return { key, pick: { k: 'exam', e: examId, n: it.no }, item: it, l: s.l || 0, mk: s.m || 0, t: s.t || '', src: s.k || 'exam', ord: s.k === 'quiz' ? s.n : s.k === 'bank' ? s.id : s.k === 'mock' ? s.n : s.k === 'qb' ? 1000 + s.id : 1e9 + it.no };
 }
 
 // 유형(서술형은 종류)마다 줄을 세워 돌아가며 하나씩 (골고루 채우기)
@@ -82,6 +83,10 @@ export function ExamBuilder({ editId, fromId, lectureId }) {
   const [ready, setReady] = useState(!baseId);
   const [locked, setLocked] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [mocks, setMocks] = useState([]);
+  const [mpools, setMpools] = useState({});
+  const [mpicker, setMpicker] = useState(false);
+  const askedM = useRef(new Set());
   const [busy, setBusy] = useState(false);
   const [want, setWant] = useState({ mc: 20, sa: 5 });
   const asked = useRef(new Set());
@@ -94,6 +99,7 @@ export function ExamBuilder({ editId, fromId, lectureId }) {
         setTitle(editId ? e.title : `${e.title} (복사)`);
         setReveal(e.reveal);
         setLecs(e.lecture_ids);
+        setMocks([...new Set(e.items.map((it) => it.src && it.src.m).filter(Boolean))]);
         setSel(e.items.map((it) => snapEntry(e.id, it)));
         if (editId && d.attempts.length) setLocked(true);
         setReady(true);
@@ -112,6 +118,23 @@ export function ExamBuilder({ editId, fromId, lectureId }) {
         .catch(() => setPools((o) => ({ ...o, [id]: { error: true } })));
     }
   }, [lecs.join(',')]);
+  useEffect(() => {
+    for (const id of mocks) {
+      if (askedM.current.has(id)) continue;
+      askedM.current.add(id);
+      api(`/api/admin/mock-bank/${id}/pool`)
+        .then((p) => setMpools((o) => ({ ...o, [id]: p })))
+        .catch(() => setMpools((o) => ({ ...o, [id]: { error: true } })));
+    }
+  }, [mocks.join(',')]);
+  const dropMock = (id) => {
+    const mine = new Set(sel.filter((x) => x.mk === id && !x.l).map((x) => x.key));
+    setMocks(mocks.filter((x) => x !== id));
+    if (mine.size) {
+      removeKeys(mine);
+      toast(`그 번호에서 고른 문제 ${mine.size}개도 뺐어요`);
+    }
+  };
 
   const keys = new Set(sel.map((x) => x.key));
   const toggle = (e) => setSel((s) => (s.some((x) => x.key === e.key) ? s.filter((x) => x.key !== e.key) : [...s, e]));
@@ -120,17 +143,20 @@ export function ExamBuilder({ editId, fromId, lectureId }) {
     return [...s, ...list.filter((e) => !have.has(e.key))];
   });
   const removeKeys = (ks) => setSel((s) => s.filter((x) => !ks.has(x.key)));
-  const li = (l) => {
-    const i = lecs.indexOf(l);
-    return i < 0 ? 999 : i;
+  const li = (e) => {
+    const i = e.l ? lecs.indexOf(e.l) : -1;
+    if (i >= 0) return i;
+    const k = e.mk ? mocks.indexOf(e.mk) : -1;
+    return k >= 0 ? 500 + k : 999;
   };
-  const sk = (e) => (e.src === 'quiz' ? 0 : e.src === 'bank' ? 1 : 2);
-  const ordered = sel.slice().sort((a, b) => (a.item.type === b.item.type ? 0 : a.item.type === 'mc' ? -1 : 1) || li(a.l) - li(b.l) || sk(a) - sk(b) || a.ord - b.ord);
+  const sk = (e) => (e.src === 'mock' ? 0 : e.src === 'qb' ? 1 : e.src === 'quiz' ? 2 : e.src === 'bank' ? 3 : 4);
+  const ordered = sel.slice().sort((a, b) => (a.item.type === b.item.type ? 0 : a.item.type === 'mc' ? -1 : 1) || li(a) - li(b) || sk(a) - sk(b) || a.ord - b.ord);
   const mcN = sel.filter((x) => x.item.type === 'mc').length;
   const saN = sel.length - mcN;
   const firstPool = lecs.length ? pools[lecs[0]] : null;
   const now = new Date();
-  const defTitle = lecs.length === 1 && firstPool && firstPool.lecture ? `${firstPool.lecture.title} 시험` : `${now.getMonth() + 1}월 ${now.getDate()}일 시험`;
+  const firstMock = !lecs.length && mocks.length && mpools[mocks[0]] && mpools[mocks[0]].mock;
+  const defTitle = lecs.length === 1 && firstPool && firstPool.lecture ? `${firstPool.lecture.title} 시험` : firstMock ? `${firstMock.source}${mocks.length > 1 ? ` 외 ${mocks.length - 1}개` : ''} 시험` : `${now.getMonth() + 1}월 ${now.getDate()}일 시험`;
 
   const addLectures = (ids) => {
     const fresh = ids.filter((x) => !lecs.includes(x));
@@ -193,7 +219,7 @@ export function ExamBuilder({ editId, fromId, lectureId }) {
   if (!ready) return html`<div class="page"><${Skel} h=${30} w="40%" mb=${20} /><div class="exb"><${Skel} h=${320} /><${Skel} h=${260} /></div></div>`;
   return html`<div class="page">
     <button class="crumb" onClick=${() => go(editId ? `/exams/${editId}` : '/exams')}><${Icon} name="chevronLeft" size="sm" />${editId ? '시험' : '시험 목록'}</button>
-    <div class="ph"><div><h1>${editId ? '문제 고치기' : '시험 만들기'}</h1><div class="sub">강의를 고르고, 그 강의의 확인 문제와 문제 은행에서 시험에 낼 문제를 골라요.</div></div></div>
+    <div class="ph"><div><h1>${editId ? '문제 고치기' : '시험 만들기'}</h1><div class="sub">강의나 모의고사 기출 번호를 고르고, 거기서 시험에 낼 문제를 골라요. 기출 번호로는 원래 기출 문제와 모아 둔 내신 기출·변형 문제를 담아요.</div></div></div>
     ${locked && html`<div class="notice amber" style="margin-bottom:18px"><${Icon} name="alert" /><div>이미 푼 학생이 있어서 문제를 바꿀 수 없어요. 시험 화면에서 '복사해서 새 시험 만들기'로 고쳐 주세요.</div></div>`}
     <div class="exb">
       <div class="stack lg" style="min-width:0">
@@ -206,6 +232,10 @@ export function ExamBuilder({ editId, fromId, lectureId }) {
               <button class="btn ghost icon sm" aria-label="강의 빼기" title="강의 빼기" onClick=${() => dropLecture(id)}><${Icon} name="x" size="sm" /></button></span>`;
           })}</div>`
             : html`<p class="muted" style="margin:0;font-size:14px">시험에 낼 강의를 골라 주세요. 여러 강의를 섞어 한 시험으로 만들 수 있어요.</p>`}</div></section>
+        <section class="panel"><div class="panel-h"><h2>기출 번호</h2>${mocks.length > 0 && html`<span class="count num">${mocks.length}개</span>`}<span class="spacer"></span>
+            <a class="btn ghost sm" href="#/exams/qbank">문제 모음</a><${Btn} size="sm" icon="plus" onClick=${() => setMpicker(true)}>기출 번호 더하기</${Btn}></div>
+          ${!mocks.length && html`<div class="panel-b"><p class="muted" style="margin:0;font-size:14px">시험에 나오는 모의고사 번호를 고르면, 그 번호의 원래 기출 문제와 모아 둔 내신 기출·변형 문제를 담을 수 있어요.</p></div>`}</section>
+        ${mocks.map((id) => html`<${MockPoolCard} key=${`m${id}`} pool=${mpools[id]} keys=${keys} lecs=${lecs} onToggle=${toggle} onAdd=${addMany} onRemove=${removeKeys} onDrop=${() => dropMock(id)} onLectures=${addLectures} />`)}
         ${lecs.map((id) => html`<${PoolCard} key=${id} pool=${pools[id]} keys=${keys} onToggle=${toggle} onAdd=${addMany} onRemove=${removeKeys} />`)}
       </div>
       <aside class="exb-side">
@@ -232,6 +262,7 @@ export function ExamBuilder({ editId, fromId, lectureId }) {
     </div>
     <div class="bottom-bar hide-d"><span class="muted num" style="align-self:center;margin-right:auto;font-size:13.5px">${sel.length}문항 고름</span>
       <${Btn} kind="primary" icon="check" busy=${busy} disabled=${!sel.length || locked} onClick=${save}>${submitText}</${Btn}></div>
+    ${mpicker && html`<${MockPicker} chosen=${mocks} onClose=${() => setMpicker(false)} onDone=${(ids) => { setMocks([...mocks, ...ids.filter((x) => !mocks.includes(x))]); setMpicker(false); }} />`}
     ${picker && html`<${LecturePicker} chosen=${lecs} onClose=${() => setPicker(false)} onDone=${(ids) => { addLectures(ids); setPicker(false); }} />`}
   </div>`;
 }
@@ -653,35 +684,71 @@ export function ClassScores({ cls, ver }) {
   const [cell, setCell] = useState(null);
   const [allCols, setAllCols] = useState(false);
   const [give, setGive] = useState(false);
+  const [rvOf, setRvOf] = useState(null);
+  const [ckOf, setCkOf] = useState(null);
+  const [xOf, setXOf] = useState(null);
   if (loading && !data) return html`<${Skel} h=${300} />`;
   if (!data) return null;
+  // 복습 퀴즈 (원장님이 껐으면 없어요): 학생마다 지금까지 한 복습과 지금 할 때가 된 복습
+  const rv = data.review ? data.review.by : null;
+  const rvDone = rv ? data.students.filter((s) => rv[s.id] && rv[s.id].rows.length).length : 0;
+  // 끊어 읽기 연습 (원장님이 껐으면 없어요): 학생마다 처음 풀 때 한 번에 맞힌 문장과 아직 안 한 강의
+  const ck = data.chunk ? data.chunk.by : null;
+  const ckDone = ck ? data.students.filter((s) => ck[s.id] && ck[s.id].rows.length).length : 0;
+  // 본문 빈칸 쓰기와 영작 배열 (0033, 0034): 반에서 한 학생이 있을 때만 칸을 보여요 (숙제가 아니라 '안 한 강의'는 없어요)
+  const xtra = data.chunk ? [['cz', data.chunk.cz], ['ord', data.chunk.ord]].filter(([, m]) => m && Object.keys(m).length).map(([k, m]) => ({ k, m, ...XTRA[k], done: data.students.filter((s) => m[s.id]).length })) : [];
   const closedN = data.cols.filter((c) => c.closed).length;
   const cols = data.cols.filter((c) => allCols || !c.closed);
   const students = data.students;
   const cellOf = (s, c) => (data.cells[s.id] || {})[c.key];
+  // 고른 학생에게만 낸 과제(c.only)는 그 학생만 세요
+  const gets = (c, s) => !c.only || c.only.includes(s.id);
   const meanPct = (list) => (list.length ? Math.round((list.reduce((t, x) => t + (x.total ? x.score / x.total : 0), 0) / list.length) * 100) : null);
-  const showAll = closedN > 0 && html`<label class="wt-all"><input type="checkbox" checked=${allCols} onChange=${(e) => setAllCols(e.target.checked)} />목록에서 지운 과제도 보기 (${closedN})</label>`;
+  const showAll = closedN > 0 && html`<label class="wt-all"><input type="checkbox" checked=${allCols} onChange=${(e) => setAllCols(e.target.checked)} />목록에서 지운 숙제도 보기 (${closedN})</label>`;
   const giveBtn = html`<${Btn} size="sm" icon="clipboardCheck" onClick=${() => setGive(true)}>시험 내기</${Btn}>`;
   let body;
   if (!students.length) body = html`<${Empty} icon="userPlus" title="이 반에 학생이 없어요" />`;
-  else if (!cols.length) {
-    body = html`<${Empty} icon="chart" title=${closedN ? '진행 중인 과제에 점수가 없어요' : '아직 모인 점수가 없어요'} action=${html`<div class="row wrap" style="justify-content:center;gap:8px">${showAll}<${Btn} kind="soft" icon="clipboardCheck" onClick=${() => setGive(true)}>시험 내기</${Btn}></div>`}>확인 문제나 숙제가 있는 강의를 과제로 내거나 시험을 내면, 학생들 점수가 여기에 모여요.</${Empty}>`;
+  // 과제 점수가 아직 없어도 복습, 끊어 읽기, 빈칸 쓰기, 영작 배열을 한 학생이 있으면 표를 보여요
+  else if (!cols.length && !(rvDone || ckDone || xtra.length)) {
+    body = html`<${Empty} icon="chart" title=${closedN ? '진행 중인 숙제에 점수가 없어요' : '아직 모인 점수가 없어요'} action=${html`<div class="row wrap" style="justify-content:center;gap:8px">${showAll}<${Btn} kind="soft" icon="clipboardCheck" onClick=${() => setGive(true)}>시험 내기</${Btn}></div>`}>확인 문제나 숙제가 있는 강의를 숙제로 내거나 시험을 내면, 학생들 점수가 여기에 모여요.</${Empty}>`;
   } else {
     body = html`<div class="table-wrap" style="max-height:70vh"><table class="matrix scores">
-      <thead><tr><th class="sticky">학생</th><th class="sc-avg-h">평균</th>${cols.map((c) => {
-        const got = students.map((s) => cellOf(s, c)).filter(Boolean);
+      ${(() => {
+        // 머리 두 줄 (11/23 원장님 '확인문제 숙제 이런거에서 다 깨지잖아'): 같은 강의의 확인 문제와 숙제는 강의 이름을 위에 한 번만 쓰고,
+        // 아래 줄에는 종류와 몇 명이 했는지만 둬요. 긴 이름은 두 줄까지, 영어 제목과 전체 이름은 마우스를 올리면 보여요
+        const groups = [];
+        for (const c of cols) {
+          const g = groups[groups.length - 1];
+          if (g && c.kind !== 'exam' && g.kind !== 'exam' && g.id === c.id) g.cols.push(c);
+          else groups.push({ id: c.id, kind: c.kind, c, cols: [c] });
+        }
+        const nameOf = (c) => c.source || c.title;
+        const tipOf = (c) => [c.source, c.title].filter(Boolean).join(', ');
+        return html`<thead><tr class="sc-r1"><th class="sticky" rowspan="2">학생</th><th class="sc-avg-h" rowspan="2">평균</th>
+        ${rv && html`<th rowspan="2" class="lh sc-h sc-rv-h" title="강의를 다 본 지 이틀, 일주일, 3주 뒤에 확인 문제 몇 개를 다시 푸는 복습 퀴즈예요"><span class="sc-kind rv">복습 퀴즈</span><div class="clamp2">날을 두고 다시 풀기</div><div class="sum num">${rvDone}/${students.length}명이 했어요</div></th>`}
+        ${ck && html`<th rowspan="2" class="lh sc-h sc-rv-h" title="강의를 다 본 학생이 문장을 덩어리로 끊어 덩어리마다 뜻을 맞추는 연습이에요. 점수는 처음 풀 때 한 번에 맞힌 문장이에요"><span class="sc-kind rv">끊어 읽기</span><div class="clamp2">처음에 한 번에 맞힌 문장</div><div class="sum num">${ckDone}/${students.length}명이 했어요</div></th>`}
+        ${xtra.map((x) => html`<th rowspan="2" class="lh sc-h sc-rv-h" title=${x.tip}><span class="sc-kind rv">${x.name}</span><div class="clamp2">${x.sub}</div><div class="sum num">${x.done}/${students.length}명이 했어요</div></th>`)}
+        ${groups.map((g) => html`<th colspan=${g.cols.length} class=${`lh sc-h sc-g ${g.cols.every((c) => c.closed) ? 'closed' : ''}`}><button class="sc-hb" onClick=${() => go(g.kind === 'exam' ? `/exams/${g.id}` : `/lecture/${g.id}`)} title=${`${tipOf(g.c)} 열기`}><div class="clamp2">${nameOf(g.c)}</div></button></th>`)}</tr>
+        <tr class="sc-r2">${cols.map((c) => {
+        const to = students.filter((s) => gets(c, s));
+        const got = to.map((s) => cellOf(s, c)).filter(Boolean);
         const avg = meanPct(got);
-        return html`<th class=${`lh sc-h ${c.closed ? 'closed' : ''}`}><button class="sc-hb" onClick=${() => go(c.kind === 'exam' ? `/exams/${c.id}` : `/lecture/${c.id}`)} title=${`${c.title} 열기`}>
-          <span class=${`sc-kind ${c.kind}`}>${KIND_NAME[c.kind]}</span><div class="clamp2">${c.title}</div>
-          <div class="sum num">${got.length}/${students.length}명${avg !== null ? `, 평균 ${avg}%` : ''}</div></button></th>`;
-      })}</tr></thead>
+        return html`<th class=${`lh sc-h sc-k ${c.closed ? 'closed' : ''}`} title=${`${tipOf(c)}, ${KIND_NAME[c.kind]}`}><span class=${`sc-kind ${c.kind}`}>${KIND_NAME[c.kind]}</span>
+          <div class="sum num">${got.length}/${to.length}명${avg !== null ? `, 평균 ${avg}%` : ''}</div></th>`;
+      })}</tr></thead>`;
+      })()}
       <tbody>${students.map((s) => {
-        const got = cols.map((c) => cellOf(s, c)).filter(Boolean);
+        const mine = cols.filter((c) => gets(c, s));
+        const got = mine.map((c) => cellOf(s, c)).filter(Boolean);
         const avg = meanPct(got);
-        return html`<tr><td class="sticky"><div style="font-weight:700">${s.name}</div><div class="faint" style="font-size:12px">${got.length}/${cols.length}개 풀었어요</div></td>
+        return html`<tr><td class="sticky"><div style="font-weight:700">${s.name}</div><div class="faint" style="font-size:12px">${got.length}/${mine.length}개 풀었어요</div></td>
           <td class=${`sc-avg num ${avg !== null ? toneOf(avg) : ''}`}>${avg !== null ? `${avg}%` : '-'}</td>
+          ${rv && html`<td class="c">${reviewCell(s, rv[s.id], () => setRvOf(s))}</td>`}
+          ${ck && html`<td class="c">${reviewCell(s, ck[s.id], () => setCkOf(s), '끊어 읽기 연습', '개 함', '안 한 강의')}</td>`}
+          ${xtra.map((x) => html`<td class="c">${reviewCell(s, x.m[s.id], () => setXOf({ s, x }), x.name, '개 함')}</td>`)}
           ${cols.map((c) => {
             const x = cellOf(s, c);
+            if (!x && !gets(c, s)) return html`<td class="c"><span class="sc-cell none" title="이 학생에게 낸 숙제가 아니에요"></span></td>`;
             if (!x) return html`<td class="c"><span class="sc-cell none">-</span></td>`;
             const p = pctOf(x.score, x.total);
             return html`<td class="c"><button class=${`sc-cell ${toneOf(p)}`} title=${`${s.name}, ${c.title} ${KIND_NAME[c.kind]}${x.paper ? ', 종이 답안' : ''}. 눌러서 답안 보기`} onClick=${() => setCell({ kind: c.kind, id: x.id })}>
@@ -697,7 +764,68 @@ export function ClassScores({ cls, ver }) {
     ${body}
     ${cell && html`<${AttemptModal} kind=${cell.kind} id=${cell.id} onClose=${() => setCell(null)} onChanged=${() => reload(true)} />`}
     ${give && html`<${ClassExamModal} cls=${cls} onClose=${() => setGive(false)} onDone=${() => reload(true)} />`}
+    ${rvOf && rv && rv[rvOf.id] && html`<${ReviewModal} s=${rvOf} r=${rv[rvOf.id]} gaps=${data.review.gaps} onClose=${() => setRvOf(null)} />`}
+    ${ckOf && ck && ck[ckOf.id] && html`<${ChunkModal} s=${ckOf} r=${ck[ckOf.id]} onClose=${() => setCkOf(null)} />`}
+    ${xOf && xOf.x.m[xOf.s.id] && html`<${ChunkModal} s=${xOf.s} r=${xOf.x.m[xOf.s.id]} what=${xOf.x.name} intro=${xOf.x.intro} onClose=${() => setXOf(null)} />`}
   </div>`;
+}
+
+// 성적표의 복습 퀴즈 칸과 끊어 읽기 칸: 지금까지 한 것의 정답률과 횟수, 할 때가 됐는데 안 한 수
+function reviewCell(s, r, open, what = '복습 퀴즈', did = '번 함', leftName = '남은 복습') {
+  if (!r) return html`<span class="sc-cell none">-</span>`;
+  const p = r.total ? pctOf(r.score, r.total) : null;
+  const left = r.wait.length;
+  return html`<button class=${`sc-cell sc-rv ${p !== null ? toneOf(p) : ''} ${left ? 'sc-rv-left' : ''}`} title=${`${s.name}, ${what}. 눌러서 자세히 보기`} onClick=${open}>
+    <b class="num">${p !== null ? `${p}%` : '안 함'}</b><small class="num">${[r.rows.length ? `${r.rows.length}${did}` : '', left ? `${leftName} ${left}` : ''].filter(Boolean).join(', ')}</small></button>`;
+}
+
+// 한 학생의 끊어 읽기 연습: 아직 안 한 강의, 강의마다 처음과 지금
+// 성적표의 본문 빈칸 쓰기, 영작 배열 칸 (끊어 읽기 연습 화면의 두 번째, 세 번째 방식)
+const XTRA = {
+  cz: { name: '빈칸 쓰기', sub: '처음에 빈칸을 다 맞힌 문장', tip: '강의 지문의 문장에서 중요한 낱말을 가리고 우리말 해석을 보며 채워 쓰는 본문 암기 연습이에요. 점수는 처음 풀 때 빈칸을 다 맞힌 문장이에요',
+    intro: "강의 지문의 문장에서 중요한 낱말을 가리고 우리말 해석을 보며 채워 써요 (내신 본문 암기). '처음'은 처음 풀 때 빈칸을 다 맞힌 문장 수, '지금'은 연습해서 다 맞힌 것까지 센 수예요. 숙제는 아니에요." },
+  ord: { name: '영작 배열', sub: '처음에 한 번에 맞게 놓은 문장', tip: '우리말 해석을 보고 영어 덩어리를 차례대로 놓아 문장을 만드는 연습이에요 (내신 서술형 어순 배열). 점수는 처음 풀 때 한 번에 맞게 놓은 문장이에요',
+    intro: "우리말 해석을 보고 영어 덩어리를 차례대로 놓아 문장을 만들어요 (내신 서술형의 어순 배열). '처음'은 처음 풀 때 한 번에 맞게 놓은 문장 수, '지금'은 연습해서 맞게 놓은 것까지 센 수예요. 숙제는 아니에요." },
+};
+
+function ChunkModal({ s, r, onClose, what = '끊어 읽기 연습', intro = null }) {
+  const name = (x) => x.source || x.title || '지금 반에 없는 강의';
+  return html`<${Modal} title=${`${s.name}, ${what}`} onClose=${onClose} footer=${html`<span class="spacer"></span><${Btn} onClick=${onClose}>닫기</${Btn}>`}>
+    <div class="stack">
+      <p class="muted" style="margin:0;font-size:13px">${intro || "강의를 다 본 학생이 그 지문의 문장을 덩어리로 끊어 덩어리마다 뜻을 맞춰요. '처음'은 처음 풀 때 한 번에 맞힌 문장 수라서 찍어서는 올릴 수 없어요. '지금'은 연습해서 익힌 것까지 센 수예요. 숙제는 아니에요."}</p>
+      ${r.wait.length > 0 && html`<div><div class="rv-h">아직 안 한 강의 ${r.wait.length}개</div>
+        <div class="stack sm">${r.wait.map((w) => html`<div class="rv-row"><span class="rv-t ellipsis">${name(w)}</span><span class="meta">${w.n}문장</span></div>`)}</div></div>`}
+      ${r.rows.length > 0 ? html`<div><div class="rv-h">연습한 강의 ${r.rows.length}개</div>
+        <div class="stack sm">${r.rows.map((x) => html`<div class="rv-row"><span class="rv-t ellipsis">${name(x)}</span>
+          <span class="rv-stages"><span class=${`rv-st ${toneOf(pctOf(x.first_clean, x.total))}`}>처음 <b class="num">${x.first_clean}/${x.total}</b></span><span class="rv-st">지금 <b class="num">${x.clean}/${x.total}</b></span>
+            <span class="meta">${x.runs}번, ${fmtDate(x.at)}</span></span></div>`)}</div></div>`
+        : html`<p class="muted" style="margin:0">아직 연습한 강의가 없어요.</p>`}
+    </div>
+  </${Modal}>`;
+}
+
+// 한 학생의 복습 퀴즈: 지금 할 복습, 강의마다 몇 번째 복습에서 몇 개 맞혔는지
+function ReviewModal({ s, r, gaps, onClose }) {
+  const when = (n) => (gaps[n - 1] === 2 ? '이틀 뒤' : gaps[n - 1] === 7 ? '일주일 뒤' : gaps[n - 1] === 21 ? '3주 뒤' : `${gaps[n - 1]}일 뒤`);
+  const name = (x) => x.source || x.title || '지금 반에 없는 강의';
+  const byLec = [];
+  for (const x of r.rows) {
+    let g = byLec.find((y) => y.id === x.lecture_id);
+    if (!g) byLec.push((g = { id: x.lecture_id, x, rows: [] }));
+    g.rows.push(x);
+  }
+  byLec.sort((a, b) => b.rows[b.rows.length - 1].at - a.rows[a.rows.length - 1].at);
+  return html`<${Modal} title=${`${s.name}, 복습 퀴즈`} onClose=${onClose} footer=${html`<span class="spacer"></span><${Btn} onClick=${onClose}>닫기</${Btn}>`}>
+    <div class="stack">
+      <p class="muted" style="margin:0;font-size:13px">강의를 다 본 지 이틀, 일주일, 3주 뒤에 그 강의의 확인 문제 몇 개를 다시 풀어요. 학생 홈의 복습 칸에 떠요. 숙제는 아니에요.</p>
+      ${r.wait.length > 0 && html`<div><div class="rv-h">지금 할 복습 ${r.wait.length}개</div>
+        <div class="stack sm">${r.wait.map((w) => html`<div class="rv-row"><span class="rv-t ellipsis">${name(w)}</span><span class="meta">${w.stage}번째 (${when(w.stage)}), ${fmtDate(w.due_at)}부터</span></div>`)}</div></div>`}
+      ${byLec.length > 0 ? html`<div><div class="rv-h">한 복습</div>
+        <div class="stack sm">${byLec.map((g) => html`<div class="rv-row"><span class="rv-t ellipsis">${name(g.x)}</span>
+          <span class="rv-stages">${g.rows.map((x) => html`<span class=${`rv-st ${toneOf(pctOf(x.score, x.total))}`} title=${`${x.stage}번째 복습 (${when(x.stage)}), ${fmtDate(x.at)}`}>${x.stage}번째 <b class="num">${x.score}/${x.total}</b></span>`)}</span></div>`)}</div></div>`
+        : html`<p class="muted" style="margin:0">아직 한 복습이 없어요.</p>`}
+    </div>
+  </${Modal}>`;
 }
 
 // 반 성적표에서 한 학생 답안 열기

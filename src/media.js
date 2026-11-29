@@ -56,31 +56,86 @@ export async function lectureLinks(env, l, kinds = ['note', 'practice']) {
   return out;
 }
 
+// 브라우저가 달라는 범위를 R2 범위로 바꿔요. 크기를 몰라도 되는 모양이라 파일 정보를 먼저 묻지 않고 한 번에 받아요
+function wantRange(header) {
+  if (!header) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  if (m[1] === '') {
+    const n = Number(m[2]);
+    return n > 0 ? { suffix: n } : 'invalid';
+  }
+  const start = Number(m[1]);
+  if (m[2] === '') return { offset: start };
+  const end = Number(m[2]);
+  return end < start ? 'invalid' : { offset: start, length: end - start + 1 };
+}
+
+// 영상은 재생하는 동안 조각(Range)마다 요청이 따로 와요. 조각마다 R2 에 한 번만 다녀오게 해서 끊김을 줄여요
 export async function serveObject(request, env, key, { type, filename, cache = 'private, max-age=600', download = false } = {}) {
-  const head = await env.BUCKET.head(key);
-  if (!head) throw new HttpError(404, '파일을 찾을 수 없어요.');
-  const size = head.size;
-  const ct = type || head.httpMetadata?.contentType || 'application/octet-stream';
-  const base = {
-    'Content-Type': ct,
-    'Accept-Ranges': 'bytes',
-    'Cache-Control': cache,
-    ETag: head.httpEtag,
+  const headersOf = (o) => {
+    const h = {
+      'Content-Type': type || o.httpMetadata?.contentType || 'application/octet-stream',
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': cache,
+      ETag: o.httpEtag,
+    };
+    if (filename) h['Content-Disposition'] = `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(filename)}`;
+    return h;
   };
-  if (filename) base['Content-Disposition'] = `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(filename)}`;
-  const range = parseRange(request.headers.get('Range'), size);
-  if (range === 'invalid') return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
-  if (request.method === 'HEAD') return new Response(null, { headers: { ...base, 'Content-Length': String(size) } });
-  if (range) {
-    const len = range.end - range.start + 1;
-    const obj = await env.BUCKET.get(key, { range: { offset: range.start, length: len } });
+  const notSatisfiable = (size) => new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}`, 'Accept-Ranges': 'bytes' } });
+  if (request.method === 'HEAD') {
+    const o = await env.BUCKET.head(key);
+    if (!o) throw new HttpError(404, '파일을 찾을 수 없어요.');
+    return new Response(null, { headers: { ...headersOf(o), 'Content-Length': String(o.size) } });
+  }
+  const header = request.headers.get('Range');
+  const want = wantRange(header);
+  if (!want) {
+    const obj = await env.BUCKET.get(key);
+    if (!obj) throw new HttpError(404, '파일을 찾을 수 없어요.');
+    return new Response(obj.body, { headers: { ...headersOf(obj), 'Content-Length': String(obj.size) } });
+  }
+  let obj = null;
+  if (want !== 'invalid') {
+    try {
+      obj = await env.BUCKET.get(key, { range: want });
+    } catch {
+      obj = undefined; // 파일 끝을 넘는 범위 같은 경우: 아래에서 크기를 알아보고 맞춰요
+    }
+  }
+  if (obj === null && want !== 'invalid') throw new HttpError(404, '파일을 찾을 수 없어요.');
+  let start;
+  let len;
+  if (obj) {
+    const size = obj.size;
+    const r = obj.range || want;
+    if (r.suffix !== undefined) {
+      len = Math.min(r.suffix, size);
+      start = size - len;
+    } else {
+      start = r.offset || 0;
+      len = r.length !== undefined ? r.length : size - start;
+    }
+    len = Math.min(len, size - start);
+    if (start >= size || len <= 0) return notSatisfiable(size);
     return new Response(obj.body, {
       status: 206,
-      headers: { ...base, 'Content-Length': String(len), 'Content-Range': `bytes ${range.start}-${range.end}/${size}` },
+      headers: { ...headersOf(obj), 'Content-Length': String(len), 'Content-Range': `bytes ${start}-${start + len - 1}/${size}` },
     });
   }
-  const obj = await env.BUCKET.get(key);
-  return new Response(obj.body, { headers: { ...base, 'Content-Length': String(size) } });
+  // 드문 경우: 크기를 먼저 알아본 뒤 범위를 파일 안으로 맞춰서 다시 받아요
+  const head = await env.BUCKET.head(key);
+  if (!head) throw new HttpError(404, '파일을 찾을 수 없어요.');
+  const range = parseRange(header, head.size);
+  if (!range || range === 'invalid') return notSatisfiable(head.size);
+  len = range.end - range.start + 1;
+  const part = await env.BUCKET.get(key, { range: { offset: range.start, length: len } });
+  if (!part) throw new HttpError(404, '파일을 찾을 수 없어요.');
+  return new Response(part.body, {
+    status: 206,
+    headers: { ...headersOf(head), 'Content-Length': String(len), 'Content-Range': `bytes ${range.start}-${range.end}/${head.size}` },
+  });
 }
 
 // 큰 파일은 여러 조각으로 나눠 올려요 (R2 멀티파트)

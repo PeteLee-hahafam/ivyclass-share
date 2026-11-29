@@ -91,6 +91,13 @@ body { background: #cfd3cf; font-family: var(--serif); color: var(--ink); font-s
 .q .no { position: absolute; left: 0; top: -0.1mm; font-family: var(--sans); font-weight: 800; font-size: 11pt; line-height: 1.45; }
 .q .stem { font-family: var(--kr); font-weight: 500; font-size: 9.8pt; line-height: 1.52; }
 .q .stem b { font-weight: 800; text-decoration: underline; text-underline-offset: 2pt; text-decoration-thickness: 0.7pt; text-decoration-skip-ink: none; }
+.pfig { margin: 1.9mm 0 1.2mm; text-align: center; }
+.pfig img { display: block; width: 100%; max-width: 86mm; height: auto; margin: 0 auto; }
+.ptbl { width: 100%; border-collapse: collapse; margin: 1.2mm 0 1.6mm; font-family: var(--sans); font-size: 8.2pt; line-height: 1.35; }
+.ptbl th, .ptbl td { border: 0.5pt solid #000; padding: 0.8mm 1.2mm; text-align: center; vertical-align: middle; word-break: keep-all; overflow-wrap: normal; }
+.ptbl thead th { background: #eee; font-weight: 700; }
+.ptbl tbody th { text-align: left; font-weight: 600; }
+.ptbl.lst th, .ptbl.lst td { text-align: left; }
 .box { margin: 1.9mm 0 2.1mm; border: 0.6pt solid #000; padding: 2.1mm 3mm 2.2mm; font-size: 9.8pt; line-height: 1.64; }
 .box u { text-decoration: underline; text-decoration-thickness: 0.75pt; text-underline-offset: 2.4pt; text-decoration-skip-ink: none; }
 .box .lab { font-family: var(--sans); font-weight: 700; font-size: 8.6pt; }

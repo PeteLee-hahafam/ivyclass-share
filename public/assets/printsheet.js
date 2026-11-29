@@ -1,17 +1,17 @@
 // 인쇄 화면 (/print.html#번호): 시험지(A4 2단), 답안지, 정답과 해설을 종이 모양으로 늘어놓고 인쇄해요.
-// #12 출력용 숙제지 12번, #q12 강의 12번의 확인 문제, #e12 시험 12번
+// #12 출력용 숙제지 12번, #q12 강의 12번의 확인 문제, #e12 시험 12번, #w34 시험 답안 34번의 오답 학습지
 // 문항이 단 끝에 걸리면 다음 단으로 넘기고, 단을 채우게 문항 사이를 고르게 벌려요.
+import { $, esc, el, flow, fitScreen, loadFonts, say } from './paper.js';
+
 const CIRC = ['①', '②', '③', '④', '⑤'];
 const AREA = {
   vocab: '어휘', grammar: '어법', translate: '해석', content: '내용', variant: '변형', topic: '주제', title: '제목', gist: '요지', detail: '내용 일치',
-  refer: '지칭', blank: '빈칸', order: '순서', insert: '문장 위치', irrelevant: '무관한 문장', summary: '요약문',
+  refer: '지칭', blank: '빈칸', order: '순서', insert: '문장 위치', irrelevant: '무관한 문장', summary: '요약문', purpose: '목적', infer: '추론', meaning: '의미 추론', define: '영영 풀이',
 };
 // 빠른 정답 표의 좁은 칸에 쓰는 짧은 이름
 const AREA_SHORT = { detail: '일치', insert: '위치', irrelevant: '무관', summary: '요약', translate: '해석', content: '내용', variant: '변형' };
 const SA_KIND = { word: '단어 쓰기', fix: '어법 고치기', form: '형태 바꾸기', blank: '빈칸 채우기', refer: '가리키는 말' };
 
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const markOnly = (c) => /^[①-⑤ⓐ-ⓔ]$/.test(String(c || '').trim());
 const hangul = (s) => /[가-힣]/.test(String(s || ''));
 
@@ -25,11 +25,33 @@ function mark(s) {
   return t.replace(/\n/g, '<br>');
 }
 
-function el(tag, cls, html) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (html !== undefined) e.innerHTML = html;
-  return e;
+// 기출 은행의 도표·일정표 줄 ('열 / 열' 꼴이 같은 칸 수로 두 줄 넘게)은 표로 그려요 (풀이 화면 quizview.js slashBlocks 와 같은 기준).
+// 첫 줄 칸에 '시간:'처럼 이름표가 있으면 머리줄 없이 모두 본문 줄로 그려요
+function markBlocks(s) {
+  const L = String(s || '').split('\n');
+  const out = [];
+  let buf = [];
+  const flush = () => { if (buf.length) out.push(mark(buf.join('\n').replace(/^\n+|\n+$/g, ''))); buf = []; };
+  for (let i = 0; i < L.length; ) {
+    const n = L[i].split(' / ').length - 1;
+    if (n >= 1) {
+      let j = i;
+      while (j < L.length && L[j].trim() && L[j].split(' / ').length - 1 === n) j++;
+      if (j - i >= 2) {
+        flush();
+        const rows = L.slice(i, j).map((r) => r.split(' / ').map((c) => c.trim()));
+        const head = !rows[0].some((c) => /[:：]/.test(c));
+        const tr = (r) => `<tr>${r.map((c, k) => (k ? `<td>${mark(c)}</td>` : `<th>${mark(c)}</th>`)).join('')}</tr>`;
+        out.push(`<table class="ptbl${head ? '' : ' lst'}">${head ? `<thead><tr>${rows[0].map((c) => `<th>${mark(c)}</th>`).join('')}</tr></thead>` : ''}<tbody>${(head ? rows.slice(1) : rows).map(tr).join('')}</tbody></table>`);
+        i = j;
+        continue;
+      }
+    }
+    buf.push(L[i]);
+    i++;
+  }
+  flush();
+  return out.join('');
 }
 
 // ------------------------------------------------------------ 문항 블록
@@ -48,10 +70,19 @@ function choicesHtml(it) {
   return `<ol class="ch" data-auto>${ch.map((c, k) => `<li><span class="cn">${CIRC[k]}</span><span class="ct">${esc(c)}</span></li>`).join('')}</ol>`;
 }
 
+// 기출 도표 원그림 (mockfig.js, PR618): 숫자가 인쇄되지 않은 도표는 원시험지 그림을 시험지에도 넣어요.
+// 사이트에 함께 올린 /assets/charts/*.png 만 (풀이 화면 QuizFig 와 같은 기준). 크기를 미리 적어 그림을 받기 전에도 높이를 재요
+const figOk = (f) => !!(f && typeof f.src === 'string' && /^\/assets\/charts\/[\w.-]+\.png$/.test(f.src));
+function figHtml(f) {
+  if (!figOk(f)) return '';
+  const wh = Number.isInteger(f.w) && Number.isInteger(f.h) && f.w > 0 && f.h > 0 ? ` width="${f.w}" height="${f.h}"` : '';
+  return `<figure class="pfig"><img src="${esc(f.src)}" alt="${esc(f.alt || '도표')}"${wh}></figure>`;
+}
+
 function itemBlock(it, no) {
   const b = el('div', 'blk q');
   b.dataset.id = `q${no}`;
-  const box = it.text ? `<div class="box">${mark(it.text)}</div>` : '';
+  const box = figHtml(it.fig) + (it.text ? `<div class="box">${markBlocks(it.text)}</div>` : '');
   const cond = it.type === 'sa' && it.hint ? `<div class="cond"><b>〈조건〉</b>${esc(it.hint)}</div>` : '';
   b.innerHTML = `<span class="no">${no}.</span>${stemHtml(it.q)}${box}${it.type === 'mc' ? choicesHtml(it) : cond}`;
   return b;
@@ -74,102 +105,12 @@ function keyBlock(it, no) {
   return b;
 }
 
-// ------------------------------------------------------------ 쪽 나누기
-function layoutChoices(root) {
-  for (const ch of root.querySelectorAll('.ch[data-auto]')) {
-    for (const k of ['c5', 'c3', 'c2', 'c1']) {
-      ch.classList.remove('c5', 'c3', 'c2', 'c1');
-      ch.classList.add(k);
-      if (k === 'c1') break;
-      if (![...ch.querySelectorAll('.ct')].some((t) => t.scrollWidth > t.clientWidth + 0.5)) break;
-    }
-  }
-}
-
-function fits(c) {
-  const last = c.lastElementChild;
-  return !last || last.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom + 0.5;
-}
-
-function flow(book, group, blocks, { first, running, footer, wm, maxGap = 34 }) {
-  const pages = [];
-  let cols = [];
-  let ci = 0;
-  const newPage = (one = false) => {
-    const p = el('section', `page ${group}`);
-    p.innerHTML = (pages.length ? running : first) + `<div class="cols${one ? ' one' : ''}"><div class="col"></div>${one ? '' : '<div class="col"></div>'}</div>` + footer + wm;
-    book.appendChild(p);
-    pages.push(p);
-    cols = [...p.querySelectorAll('.col')];
-    ci = 0;
-  };
-  const col = () => cols[ci];
-  const next = () => {
-    if (ci < cols.length - 1) ci++;
-    else newPage();
-  };
-  const takeKeep = () => {
-    const carry = [];
-    while (col().lastElementChild && col().lastElementChild.classList.contains('keep')) carry.unshift(col().removeChild(col().lastElementChild));
-    return carry;
-  };
-  newPage();
-  for (const b of blocks) {
-    const wasEmpty = !col().children.length;
-    col().appendChild(b);
-    layoutChoices(b);
-    if (fits(col())) continue;
-    if (!wasEmpty) {
-      // 다음 단으로 (바로 앞의 영역 머리도 같이)
-      col().removeChild(b);
-      const carry = takeKeep();
-      if (col().children.length) next();
-      for (const c of carry) col().appendChild(c);
-      col().appendChild(b);
-      layoutChoices(b);
-      if (fits(col())) continue;
-    }
-    // 빈 단에도 안 들어가면 글자를 조금 줄이고, 그래도 넘치면 그 문제만 한 쪽 전체 너비로
-    b.classList.add('tight');
-    layoutChoices(b);
-    if (fits(col())) continue;
-    col().removeChild(b);
-    const carry = takeKeep();
-    newPage(true);
-    for (const c of carry) col().appendChild(c);
-    col().appendChild(b);
-    layoutChoices(b);
-    newPage();
-  }
-  // 단을 채우게 문항 사이를 고르게 벌려요 (마지막 단은 그대로)
-  const all = pages.flatMap((p) => [...p.querySelectorAll('.col')]);
-  const used = all.filter((c) => c.children.length);
-  const last = used[used.length - 1];
-  for (const c of all) {
-    if (c === last || c.children.length < 2) continue;
-    const kids = [...c.children];
-    const free = c.getBoundingClientRect().bottom - kids[kids.length - 1].getBoundingClientRect().bottom;
-    const gaps = kids.slice(0, -1).filter((k) => !k.classList.contains('keep'));
-    if (free <= 1 || !gaps.length) continue;
-    const add = Math.min(free / gaps.length, maxGap);
-    for (const k of gaps) k.style.marginBottom = `${(parseFloat(getComputedStyle(k).marginBottom) || 0) + add}px`;
-  }
-  // 빈 쪽은 지워요 (한 쪽 전체 너비 문제 뒤에 남은 쪽)
-  for (const p of pages.slice()) {
-    if (![...p.querySelectorAll('.col')].some((c) => c.children.length) && pages.length > 1) {
-      p.remove();
-      pages.splice(pages.indexOf(p), 1);
-    }
-  }
-  pages.forEach((p, i) => (p.querySelector('.pg').textContent = `${i + 1} / ${pages.length}`));
-  return pages;
-}
-
 // ------------------------------------------------------------ 화면 만들기
 function docUrl(hash) {
-  const m = /^(e|q)?(\d+)$/.exec(hash);
+  const m = /^(e|q|w)?(\d+)$/.exec(hash);
   if (!m) return null;
   if (m[1] === 'e') return `/api/admin/exams/${m[2]}/print`;
+  if (m[1] === 'w') return `/api/admin/exam-attempts/${m[2]}/wrong/print`;
   if (m[1] === 'q') return `/api/admin/lectures/${m[2]}/quiz/print`;
   return `/api/admin/prints/${m[2]}`;
 }
@@ -255,6 +196,15 @@ async function main() {
   src.appendChild(heads);
   await loadFonts(`${src.textContent}답안지 객관식 서술형 채점 합계 선생님 확인 기호 고친 말 고른 답의 번호를 쓰시오 영어로 철자가 틀리면 정답으로 인정하지 않습니다 맞힌 문항 수를 적습니다 반, 번호, 이름을 썼는지 확인하고 답안지를 내시오 ~/0123456789`);
   heads.remove();
+  // 도표 그림을 다 받은 뒤에 쪽을 나눠요. 숫자 없는 도표라 그림 없이는 풀 수 없으니, 못 받은 그림이 있으면 인쇄를 켜지 않아요 (GPT PR619 P2)
+  const figs = [...src.querySelectorAll('.pfig img')];
+  const okFig = await Promise.all(figs.map((im) => new Promise((done) => {
+    const ok = () => done(im.naturalWidth > 0);
+    if (im.complete) return ok();
+    im.addEventListener('load', ok, { once: true });
+    im.addEventListener('error', () => done(false), { once: true });
+  })));
+  const missing = figs.filter((_, k) => !okFig[k]).map((im) => im.closest('.blk').dataset.id.slice(1));
   flow(book, 'g-exam', blocks, { first, running, footer: footer(doc.what || '숙제지'), wm });
 
   // 2) 답안지
@@ -299,44 +249,28 @@ async function main() {
     lastOf(what);
     setTimeout(() => window.print(), 50);
   };
-  $('print-exam').disabled = false;
-  $('print-key').disabled = false;
-  $('print-exam').onclick = () => go('exam');
-  $('print-key').onclick = () => go('key');
   window.addEventListener('afterprint', () => {
     delete document.body.dataset.print;
     lastOf('');
   });
+  if (missing.length) {
+    // 그림을 못 받았으면 시험지 인쇄는 막고 다시 받기를 안내해요 (정답과 해설은 그림 없이도 볼 수 있어요)
+    say(`${missing.join(', ')}번 도표 그림을 받지 못했어요. 인터넷 연결을 확인한 뒤 화면을 새로 고쳐 주세요. 그림이 없으면 풀 수 없는 문제라 시험지 인쇄를 막아 두었어요.`);
+    const again = el('button', 'ps-btn', '그림 다시 받기');
+    again.type = 'button';
+    again.onclick = () => location.reload();
+    $('print-exam').after(again);
+    $('print-key').disabled = false;
+    $('print-key').onclick = () => go('key');
+    window.__ready = true;
+    window.__missingFigs = missing;
+    return;
+  }
+  $('print-exam').disabled = false;
+  $('print-key').disabled = false;
+  $('print-exam').onclick = () => go('exam');
+  $('print-key').onclick = () => go('key');
   window.__ready = true;
-}
-
-// 좁은 화면: 쪽을 다시 나누지 않고 통째로 줄여서 보여 줘요 (글자 크기를 줄이면 줄바꿈이 달라져 인쇄와 어긋나요)
-function fitScreen() {
-  const book = $('book');
-  const page = book.querySelector('.page');
-  if (!page) return;
-  book.classList.remove('fit');
-  book.style.cssText = '';
-  const w = page.offsetWidth;
-  const room = document.documentElement.clientWidth - 16;
-  if (room >= w) return;
-  const k = room / w;
-  book.classList.add('fit');
-  book.style.width = `${w}px`;
-  book.style.marginLeft = '8px';
-  book.style.transform = `scale(${k})`;
-  book.style.marginBottom = `${-book.offsetHeight * (1 - k)}px`;
-}
-
-const FONTS = ['400 10pt "Noto Serif P"', '600 10pt "Noto Serif P"', '700 10pt "Noto Serif P"', 'italic 400 10pt "Noto Serif P"', '500 10pt "Noto Serif KR Variable"', '700 10pt "Pretendard Variable"'];
-async function loadFonts(text) {
-  const t = [...new Set(String(text).replace(/\s+/g, ''))].join('') + 'Aa①②③④⑤';
-  await Promise.all(FONTS.map((f) => document.fonts.load(f, t))).catch(() => {});
-  await document.fonts.ready;
-}
-
-function say(t) {
-  $('msg').textContent = t;
 }
 
 main();

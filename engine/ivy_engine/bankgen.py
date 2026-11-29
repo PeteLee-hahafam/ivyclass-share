@@ -14,10 +14,13 @@ from .textutil import level_guide
 from .quizgen import _errors, _ordered, balance, CIRC
 from .scriptgen import ScriptError
 
-TYPES = ['topic', 'title', 'gist', 'detail', 'translate', 'vocab', 'grammar', 'refer', 'blank', 'order', 'insert', 'irrelevant', 'summary']
+# purpose, infer, meaning, define 은 1.11.7 부터 (11/11: 다른 문제 은행과 견줘 빠진 유형)
+TYPES = ['topic', 'title', 'gist', 'detail', 'translate', 'vocab', 'grammar', 'refer', 'blank', 'order', 'insert', 'irrelevant', 'summary', 'purpose', 'infer', 'meaning', 'define']
 TYPE_KO = {'topic': '주제', 'title': '제목', 'gist': '요지', 'detail': '내용 일치', 'translate': '해석', 'vocab': '어휘', 'grammar': '어법', 'refer': '지칭',
-           'blank': '빈칸', 'order': '순서', 'insert': '문장 위치', 'irrelevant': '무관한 문장', 'summary': '요약문'}
-BASE_PLAN = {'topic': 1, 'title': 1, 'gist': 1, 'detail': 3, 'translate': 1, 'vocab': 3, 'grammar': 4, 'refer': 1, 'blank': 3, 'order': 2, 'insert': 2, 'irrelevant': 1, 'summary': 1}  # 24
+           'blank': '빈칸', 'order': '순서', 'insert': '문장 위치', 'irrelevant': '무관한 문장', 'summary': '요약문',
+           'purpose': '목적', 'infer': '추론', 'meaning': '의미 추론', 'define': '영영 풀이'}
+BASE_PLAN = {'topic': 1, 'title': 1, 'gist': 1, 'detail': 3, 'translate': 1, 'vocab': 3, 'grammar': 4, 'refer': 1, 'blank': 3, 'order': 2, 'insert': 2, 'irrelevant': 1, 'summary': 1,
+             'infer': 1, 'meaning': 1, 'define': 1}  # 27 (목적은 목적이 뚜렷한 글에서만 요지 대신 내요)
 SA_KINDS = ['word', 'fix', 'form', 'blank', 'refer']
 SA_KO = {'word': '단어 쓰기', 'fix': '어법 고치기', 'form': '형태 바꾸기', 'blank': '빈칸 채우기', 'refer': '가리키는 말'}
 SA_BASE = {'word': 2, 'fix': 2, 'form': 1, 'blank': 2, 'refer': 1}  # 8
@@ -93,6 +96,11 @@ SYSTEM = """너는 한국 중고등학교 영어 내신 시험을 20년 출제�
 - insert 문장 위치: "글의 흐름으로 보아, 주어진 문장이 들어가기에 가장 적절한 곳은?" text 맨 앞에 [주어진 문장]을 쓰고 빈 줄 다음 지문에 ( ① ) ~ ( ⑤ ). choices 는 ["①", "②", "③", "④", "⑤"].
 - irrelevant 무관한 문장: "다음 글에서 전체 흐름과 관계 없는 문장은?" text 에서 문장 앞에 ①~⑤ 를 붙이고, 그중 하나는 네가 새로 쓴 그럴듯하지만 흐름에서 벗어난 문장. choices 는 ["①", "②", "③", "④", "⑤"].
 - summary 요약문: "다음 글의 내용을 한 문장으로 요약하고자 한다. 빈칸 (A), (B)에 들어갈 말로 가장 적절한 것은?" text 끝에 빈 줄 다음 [요약문]을 영어로 쓰고 (A) _____ , (B) _____ 를 둔다. 보기는 "A말 – B말" 꼴.
+
+- purpose 목적: "다음 글의 목적으로 가장 적절한 것은?" 편지, 안내문, 광고처럼 쓴 목적이 뚜렷한 글에서만 낸다(그런 글이면 요지 문항 대신 낸다). 보기는 우리말 "~하려고".
+- infer 추론: "다음 글의 내용으로 미루어 알 수 있는 것은?" 또는 "추론할 수 없는 것은?" 글에 그대로 적혀 있지 않지만 내용에서 끌어낼 수 있는 것을 묻는다. 보기는 우리말 문장.
+- meaning 의미 추론: "밑줄 친 부분이 다음 글에서 의미하는 바로 가장 적절한 것은?" 비유나 돌려 말한 표현 한 곳에 밑줄. 보기는 영어.
+- define 영영 풀이: "밑줄 친 낱말의 영영 풀이로 알맞지 않은 것은?" 또는 "다음 영영 풀이에 해당하는 낱말은?" 지문의 핵심 낱말로 낸다. 풀이는 쉬운 영어로.
 
 [서술형 — kind (영작은 내지 않는다)]
 - word: 영영 풀이나 우리말 뜻을 주고 지문에서 단어를 찾아 쓰게 한다. hint 에 "본문에서 찾아 한 단어로, f로 시작"처럼 조건.
@@ -347,6 +355,8 @@ def review(client, model, text, items, log=None):
     try:
         msg, block = _errors(lambda: claude.call_tool(client, model=model, system=REVIEW_SYSTEM, user=user, tool=REVIEW_TOOL, max_tokens=10000, log=log))
     except ScriptError as e:
+        if claude.is_credit_error(e):
+            raise  # 크레딧이 없으면 검사를 건너뛰지 않고 작업째 기다렸다가 처음부터 다시 만들어요
         if log:
             log(f'  · 문제 검사를 하지 못했어요: {e}', 'warn')
         return None
@@ -410,6 +420,11 @@ def generate(task, settings, fetch_seed=None, on_progress=None, log=None):
     if sents and sents <= 5:
         for k in ('order', 'insert', 'irrelevant'):
             base.pop(k, None)
+    # 선생님이 유형을 골랐으면 그 유형만 (1.11.8). 목적처럼 기본 계획에 없는 유형은 하나씩으로 쳐요
+    only = [k for k in (want.get('types') or []) if k in TYPES]
+    if only:
+        picked = {k: BASE_PLAN.get(k, 1) for k in only}
+        base = {k: v for k, v in picked.items() if k in base or k not in ('order', 'insert', 'irrelevant')} or base
     plan = _scaled(base, n_mc)
     sa_plan = _scaled(SA_BASE, n_sa) if n_sa else {}
     plan_text = ', '.join(f'{TYPE_KO[k]}({k}) {n}' for k, n in plan.items())

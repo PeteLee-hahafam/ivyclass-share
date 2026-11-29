@@ -40,14 +40,18 @@
 .bd-en { position: relative; z-index: 1; font-family: var(--bd-serif); font-size: 31px; line-height: 104px; color: var(--bd-ink); letter-spacing: 0.1px; }
 .bd-en .rm-gap { margin-left: 0.14em; } /* 동그라미·괄호 테두리 앞뒤 낱말 */
 .bd-en .mk-gap { margin-left: 0.22em; } /* 붙어 있는 괄호·동그라미 사이 */
+.bd-en .cl-gap { margin-left: 0.5em; } /* 축약형 I’m: 주어 I 와 동사 ’m 사이 */
 .bd-en .sl-gap { margin-left: 0.5em; } /* 끊어 읽기 사선 자리 */
-.bd-en .sl-gap2 { margin-left: 1.15em; } /* 긴 주어 뒤 사선 자리 (바로 뒤 동그라미·괄호와 안 겹치게) */
 .bd-en .tr-gap { margin-left: 0.6em; } /* 세모(등위접속사) 앞 */
 .bd-en .tr-gap2 { margin-left: 0.75em; } /* 세모 뒤 */
 .bd-en .pn-gap { margin-left: 0.3em; } /* 닫는 괄호 뒤 문장부호 */
 /* 소제목: 지문에 붙어 있던 제목을 그 문단 위에 따로 써요 */
 .bd-subhead { grid-column: 1 / -1; margin: 0 0 10px 70px; font-family: var(--bd-serif); font-size: 32px; font-weight: 600; line-height: 1.35; color: var(--bd-navy); letter-spacing: 0.1px; }
 .bd-ko { position: relative; z-index: 1; font-size: 29px; line-height: 54px; color: var(--bd-ko); margin-top: 2px; letter-spacing: -0.2px; }
+.bd-ko .ko-gap { margin-left: 0.2em; } /* 해석 줄 표시(영어와 같은 덩어리) 앞뒤 */
+.bd-ko .pn-gap { margin-left: 0.3em; }
+.bd-ko .ktr-gap { margin-left: 0.85em; } /* 해석 줄 세모(접속사) 앞 */
+.bd-ko .ktr-gap2 { margin-left: 0.9em; } /* 해석 줄 세모 뒤 */
 .bd-body { position: relative; }
 .bd-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .bd-svg.back { z-index: 0; }
@@ -99,6 +103,10 @@
 
 .bd-cap { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); max-width: 1500px; z-index: 10; background: rgba(18, 18, 20, 0.88); color: #fff; font-size: 31px; font-weight: 500; line-height: 1.5; padding: 13px 32px 15px; border-radius: 15px; text-align: center; letter-spacing: -0.2px; white-space: pre-wrap; }
 .bd-cap:empty { display: none; }
+/* 자막 자리: 화면 아래 190px 는 판서 대신 자막만. 설명하는 덩어리는 화면 높이의 80%(864px) 위에서 끝나게 놓이므로 가려지지 않아요 */
+.bd-capzone { position: absolute; left: 0; right: 0; bottom: 0; height: 190px; z-index: 9; pointer-events: none; background: linear-gradient(to bottom, rgba(236, 238, 245, 0) 0, #eceef5 12px); }
+.bd-capsafe .bd-cut { opacity: 0 !important; transition: none !important; }   /* 자막 자리 위 끝에 걸친 줄 */
+.bd-capsafe .bd-cap { bottom: 56px; left: 210px; right: 210px; transform: none; width: fit-content; margin: 0 auto; }   /* 폭 1500px 까지 써서 자막이 두 줄을 넘지 않아요 (GPT 11/22). 두 줄 자막의 위 끝이 903px, 띠가 다 덮이는 곳이 902px */
 
 /* 미리보기 틀 */
 .bd-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #eceef5; touch-action: pan-x; }
@@ -129,3 +137,20 @@
 
 /* 미리보기 애니메이션 (그리기는 스크립트가 영상과 같은 속도로 해요) */
 .bd-view.anim .bd-sent { transition: opacity 0.5s ease; }
+
+/* 문제 상자 (1.7.0 엔진부터): 발문, 아래 글, 선택지. 정답은 번호에 빨간 동그라미, 지운 오답은 줄 */
+.bd-q { background: #f6f8fc; border-color: #d5deef; margin: 30px 0 14px; }
+.bd-q h4 { color: #2c52c2; }
+.bd-q .bd-qk { margin-left: 4px; padding: 3px 14px; border-radius: 99px; background: #2c52c2; color: #fff; font-size: 18px; font-weight: 700; }
+.bd-q .bd-row { color: #1f2a44; border-color: #e3e9f5; font-family: 'Pretendard Variable', Pretendard, sans-serif; font-size: 28px; }
+.bd-q .bd-qq { font-weight: 700; }
+.bd-q .bd-qs { margin: 8px 0; padding: 12px 18px; border: 1px solid #e3e9f5; border-radius: 12px; background: #fff; font-family: var(--bd-serif); white-space: pre-wrap; }
+.bd-q .bd-qc .bd-row { display: grid; grid-template-columns: 52px 1fr; align-items: baseline; font-family: var(--bd-serif); }
+.bd-q .bd-qc .bd-row .no { position: relative; justify-self: center; font-family: 'Pretendard Variable', Pretendard, sans-serif; font-weight: 700; color: #2c52c2; }
+.bd-q .bd-qc .bd-row.ans .no::after { content: ''; position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 3.5px solid #e0362c; border-radius: 50%; }
+.bd-q .bd-qc .bd-row.ans .tx { color: #c62d24; font-weight: 700; }
+.bd-q .bd-qc .bd-row.x .tx { color: #8b93a7; text-decoration: line-through; text-decoration-color: #e0362c; text-decoration-thickness: 3px; }
+.bd-q .bd-qa { color: #c62d24; font-weight: 700; }
+/* 대화문: 번호 자리에 말한 사람 이름표 */
+.bd-sent.has-spk { grid-template-columns: var(--spk-col, 150px) 1fr; }
+.bd-sent.has-spk .bd-no { width: auto; min-width: 42px; max-width: calc(var(--spk-col, 150px) - 14px); padding: 0 16px; border-radius: 21px; justify-self: start; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 42px; text-align: center; }

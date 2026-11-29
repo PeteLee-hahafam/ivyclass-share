@@ -10,21 +10,27 @@ Write-Host ''
 Say '강의 제작 엔진을 설치해요. 5~10분쯤 걸려요.' Green
 Write-Host ''
 
+# 파이썬 3.10~3.13 만 써요. 3.14 이상으로 만든 엔진 환경에서는 받아쓰기 프로그램(ctranslate2)이 모델을 여는 순간
+# 오류 글 없이 꺼졌어요(듣기 평가 만들기, 자동 자막). 3.12 를 먼저 찾고, 없으면 3.12 를 설치해요
+function Py-Ok($v) {
+  try { $x = [version]("$v".Trim()); return ($x -ge [version]'3.10' -and $x -lt [version]'3.14') } catch { return $false }
+}
 function Find-Python {
   $cands = New-Object System.Collections.ArrayList
   if (Get-Command py -ErrorAction SilentlyContinue) {
-    [void]$cands.Add(@{ exe = 'py'; args = @('-3.12') })
-    [void]$cands.Add(@{ exe = 'py'; args = @('-3') })
+    foreach ($m in @('-3.12', '-3.13', '-3.11', '-3.10')) { [void]$cands.Add(@{ exe = 'py'; args = @($m) }) }
   }
-  if (Get-Command python -ErrorAction SilentlyContinue) { [void]$cands.Add(@{ exe = 'python'; args = @() }) }
-  foreach ($p in @("$env:LOCALAPPDATA\Programs\Python\Python312\python.exe", "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe")) {
+  foreach ($p in @("$env:LOCALAPPDATA\Programs\Python\Python312\python.exe", "$env:LOCALAPPDATA\Python\pythoncore-3.12-64\python.exe",
+                   "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe", "$env:LOCALAPPDATA\Python\pythoncore-3.13-64\python.exe",
+                   "$env:LOCALAPPDATA\Programs\Python\Python311\python.exe")) {
     if (Test-Path $p) { [void]$cands.Add(@{ exe = $p; args = @() }) }
   }
+  if (Get-Command python -ErrorAction SilentlyContinue) { [void]$cands.Add(@{ exe = 'python'; args = @() }) }
   foreach ($c in $cands) {
     try {
       $a = $c.args
       $v = & $c.exe @a -c "import sys;print('%d.%d' % sys.version_info[:2])" 2>$null
-      if ($LASTEXITCODE -eq 0 -and $v -and ([version]("$v".Trim()) -ge [version]'3.10')) { return $c }
+      if ($LASTEXITCODE -eq 0 -and $v -and (Py-Ok $v)) { return $c }
     } catch {}
   }
   return $null
@@ -34,7 +40,10 @@ function Find-Python {
 $py = Find-Python
 if (-not $py) {
   Say '파이썬이 없어서 설치할게요. 확인 창이 뜨면 [예]를 눌러 주세요.' Yellow
-  winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements
+  # 새 파이썬 설치 관리자(py install)가 있으면 그걸로, 아니면 winget 으로 3.12 를 받아요
+  if (Get-Command py -ErrorAction SilentlyContinue) { & py install 3.12 }
+  $py = Find-Python
+  if (-not $py) { winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements }
   $py = Find-Python
   if (-not $py) {
     Say '파이썬을 설치하지 못했어요. python.org 에서 Python 3.12를 설치한 뒤 다시 실행해 주세요.' Red
@@ -45,7 +54,15 @@ if (-not $py) {
 $pyExe = $py.exe; $pyArgs = $py.args
 Say ("파이썬: " + $pyExe + ' ' + ($pyArgs -join ' ')) Gray
 
-# 2. 엔진 전용 환경
+# 2. 엔진 전용 환경 (예전에 파이썬 3.14 이상이나 고장 난 파이썬으로 만든 환경이면 지우고 새로 만들어요)
+if (Test-Path '.venv\Scripts\python.exe') {
+  $vv = & '.venv\Scripts\python.exe' -c "import sys;print('%d.%d' % sys.version_info[:2])" 2>$null
+  if (-not (Py-Ok $vv)) {
+    Say "엔진 환경의 파이썬($vv)을 3.12로 바꿔요." Yellow
+    Remove-Item -Recurse -Force '.venv' -ErrorAction SilentlyContinue
+    if (Test-Path '.venv') { Rename-Item '.venv' ('.venv-old-' + (Get-Date -Format 'yyyyMMddHHmmss')) -ErrorAction SilentlyContinue }
+  }
+}
 if (-not (Test-Path '.venv\Scripts\python.exe')) {
   Say '엔진 전용 환경을 만드는 중...'
   & $pyExe @pyArgs -m venv .venv

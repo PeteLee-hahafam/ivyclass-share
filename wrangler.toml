@@ -11,7 +11,7 @@ watch_dir = ["src", "engine/ivy_engine"]
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*", "/media/*", "/manifest.webmanifest", "/_engine/*"]
+run_worker_first = ["/api/*", "/media/*", "/manifest.webmanifest", "/_engine/*", "/favicon.ico", "/", "/index.html", "/v/*"]
 
 # 데이터베이스 표는 사이트가 처음 요청을 받을 때 스스로 만들어요 (src/db.js)
 [[rules]]
@@ -25,9 +25,23 @@ database_name = "ivyclass"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
+# 올린 판 번호 (11/28): 첫 화면이 화면 파일을 /v/<판>/assets/ 로 불러서, 새 판을 올린 뒤 열어 둔 화면이 옛 파일과 새 파일을 섞어 쓰지 않게 해요 (src/worker.js)
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
 [[r2_buckets]]
 binding = "BUCKET"
 bucket_name = "ivyclass-media"
 
+# 사이트 코드를 데이터베이스 가까이에서 돌려요 (11/14). 한국 통신사에서는 요청이 미국(LAX, SEA)으로 들어오는데,
+# 거기서 데이터베이스를 한 번 부를 때마다 0.3초쯤 더 걸렸어요. Cloudflare 가 재 보고 더 빠를 때만 옮기고, 느려지면 저절로 되돌려요.
+# 응답의 cf-placement 머리글로 어디서 돌았는지 볼 수 있어요 (remote-… 이면 옮겨서 돌린 것)
+[placement]
+mode = "smart"
+
 [observability]
 enabled = true
+
+# 10분마다: 안 끝낸 숙제 앱 알림을 원장님이 정한 시각(처음에는 오후 6시)부터 세 시간 안에 몇 명씩 보내요 (src/push.js)
+[triggers]
+crons = ["*/10 * * * *"]

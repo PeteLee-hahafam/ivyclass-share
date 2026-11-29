@@ -136,6 +136,7 @@ class UI:
         return {
             'version': VERSION,
             'status': e.status,
+            'credit_wait': bool(e.credit_wait),
             'connected': e.connected,
             'origin': e.origin,
             'academy': e.academy.get('academy_name') if e.academy else '',
@@ -153,6 +154,8 @@ class UI:
             'unit_modes': UNIT_MODES,
             'claude_models': CLAUDE_MODELS,
             'update': e.update_info,
+            'grammar': dict(e.gr.live) if getattr(e, 'gr', None) else {},
+            'grammar_keys': dict(e.grk.live) if getattr(e, 'grk', None) else {},
             'auto_update_off': updater.disabled(),
             'windows': os.name == 'nt',
             'autostart': bool(sf and sf.exists()),
@@ -258,10 +261,13 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == '/api/test-connection':
                 s = ui.merged(b)
                 origin, token = config.parse_connection(s.get('connection'))
-                info = Cloud(origin, token).hello('연결 확인 중', tts.voice_label(s))
+                info = Cloud(origin, token).hello('연결 확인 중', tts.voice_label(s), wait='credit' if e.credit_wait else '')
                 return self._send(200, {'ok': True, 'message': f'{info.get("academy_name", "")} 강의실에 연결됐어요.'})
             if u.path == '/api/test-claude':
                 ok, msg = claude_check(ui.merged(b))
+                if ok and e.credit_wait:
+                    e.recheck_credit()  # 크레딧을 기다리던 중이면 바로 다시 알아보고 이어서 만들어요
+                    msg += ' 멈춰 둔 대본과 문제를 이어서 만들어요.'
                 return self._send(200, {'ok': ok, 'message': msg})
             if u.path == '/api/test-voice':
                 s = ui.merged(b)

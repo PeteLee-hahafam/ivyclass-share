@@ -6,7 +6,7 @@ import { str, int, now, safeParse } from './util.js';
 import { MARKS, SA_KINDS } from './quiz.js';
 
 // 변형 문제 유형 (문항의 area). 화면 이름은 quizview.js AREA 와 같아요
-export const BANK_AREAS = ['topic', 'title', 'gist', 'detail', 'translate', 'vocab', 'grammar', 'refer', 'blank', 'order', 'insert', 'irrelevant', 'summary', 'content'];
+export const BANK_AREAS = ['topic', 'title', 'gist', 'detail', 'translate', 'vocab', 'grammar', 'refer', 'blank', 'order', 'insert', 'irrelevant', 'summary', 'purpose', 'infer', 'meaning', 'define', 'content'];
 const SA_AREAS = ['vocab', 'grammar', 'content'];
 const ORDER = Object.fromEntries(BANK_AREAS.map((a, i) => [a, i]));
 

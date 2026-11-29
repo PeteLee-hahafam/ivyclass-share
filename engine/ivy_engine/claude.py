@@ -44,6 +44,34 @@ def _once(client, stream, on_event, kw):
         return s.get_final_message()
 
 
+# 잠깐 끊긴 연결은 다시 해 봐요 (1.12.4, 11/24 올림포스 9강: 대본을 쓰다 'WinError 10054 원격 호스트가 연결을 끊었다'로 실패).
+# 크레딧, 잘못된 요청 같은 오류는 다시 해도 같아서 그대로 올려 보내요
+_NET_NAMES = {'ReadError', 'RemoteProtocolError', 'ConnectError', 'ReadTimeout', 'WriteError', 'PoolTimeout', 'ConnectTimeout',
+              'APIConnectionError', 'APITimeoutError', 'InternalServerError', 'OverloadedError', 'ServiceUnavailableError'}
+
+
+def _is_net(e):
+    if isinstance(e, (ConnectionError, TimeoutError)):
+        return True
+    for x in (e, getattr(e, '__cause__', None), getattr(e, '__context__', None)):
+        if x is not None and type(x).__name__ in _NET_NAMES:
+            return True
+    return False
+
+
+def _once_retry(client, stream, on_event, kw, log=None, waits=(15, 60)):
+    import time
+    for i in range(len(waits) + 1):
+        try:
+            return _once(client, stream, on_event, kw)
+        except Exception as e:  # noqa: BLE001
+            if i >= len(waits) or not _is_net(e):
+                raise
+            if log:
+                log(f'  · Claude 연결이 끊겼어요 ({type(e).__name__}). {waits[i]}초 뒤 다시 해요 ({i + 1}/{len(waits)})')
+            time.sleep(waits[i])
+
+
 def _add_text(user, extra):
     """user 가 글이면 뒤에 붙이고, 블록 목록(사진, PDF와 글)이면 글 블록을 하나 더해요"""
     if isinstance(user, list):
@@ -75,7 +103,7 @@ def call_tool(client, *, model, system, user, tool, max_tokens, stream=False, on
         if th:
             kw['thinking'] = th
         try:
-            msg = _once(client, stream, on_event, kw)
+            msg = _once_retry(client, stream, on_event, kw, log)
         except anthropic.BadRequestError as e:
             # 처음 보는 모델이 도구 강제 호출을 안 받으면 auto 로 다시 해요
             if force and 'tool_choice' in str(e):
@@ -92,3 +120,42 @@ def call_tool(client, *, model, system, user, tool, max_tokens, stream=False, on
             log(f'  · Claude가 {name} 도구를 부르지 않아서 한 번 더 부탁해요')
         nudged = True
         user = _add_text(user, NUDGE.format(name=name))
+
+
+# ------------------------------------------------------------ Claude API 크레딧 (1.6.4)
+# 크레딧이 없으면 Anthropic 은 400 오류("Your credit balance is too low ...")를 돌려줘요.
+# 대본·요약·문제 만들기는 모두 이 오류를 'Claude API 크레딧이 없어요. ...' ScriptError 로 바꿔요 (scriptgen.claude_error, quizgen._errors, summarize)
+CREDIT_TEXT = 'Claude API 크레딧이 없어요'
+
+
+def is_credit_error(e):
+    """Claude API 크레딧이 없어서 멈춘 일인지 (한국어 안내 글로 알아봐요)"""
+    return CREDIT_TEXT in str(e)
+
+
+def credit_state(settings):
+    """Claude API 크레딧이 다시 생겼는지 아주 짧은 질문 하나로 알아봐요. 크레딧이 없으면 400 오류만 와서 값은 들지 않아요.
+
+    True: 이어서 만들어도 돼요 (키·모델처럼 크레딧이 아닌 문제면 작업이 그 안내를 남겨요)
+    False: 아직 크레딧이 없어요
+    None: 지금은 알 수 없어요 (키가 비었거나, 인터넷, 사용 한도, Claude 쪽 문제). 조금 뒤 다시 알아봐요
+    """
+    import anthropic
+
+    key = (settings.get('claude_key') or '').strip()
+    if not key:
+        return None
+    model = settings.get('claude_model') or 'claude-sonnet-5-5'
+    try:
+        client = anthropic.Anthropic(api_key=key, max_retries=0, timeout=40)
+        client.messages.create(model=model, max_tokens=max_out(model, 16), messages=[{'role': 'user', 'content': '"네"라고만 답해 주세요.'}])
+        return True
+    except anthropic.BadRequestError as e:
+        m = str(e).lower()
+        return False if ('credit' in m or 'balance' in m) else True
+    except (anthropic.APIConnectionError, anthropic.RateLimitError):
+        return None
+    except anthropic.APIStatusError as e:
+        return None if (e.status_code or 0) >= 500 else True
+    except Exception:
+        return None

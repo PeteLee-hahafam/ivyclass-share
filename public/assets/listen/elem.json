@@ -1,0 +1,3052 @@
+{
+"v": 1,
+"tests": [
+{
+"slug": "e3-01",
+"level": "elem",
+"grade": 3,
+"kind": "made",
+"title": "초등 3학년 영어 듣기 1회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "잘 듣고, 알맞은 그림을 고르세요.",
+"pics": [
+"🐶",
+"🐰",
+"🐱",
+"🐻",
+"🐷"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "Look! It is a rabbit.",
+"ko": "봐! 토끼야."
+}
+]
+},
+{
+"no": 2,
+"ask": "잘 듣고, 알맞은 그림을 고르세요.",
+"pics": [
+"🍎",
+"🍌",
+"🍇",
+"🍉",
+"🍓"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "I like watermelons.",
+"ko": "나는 수박을 좋아해."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 남자아이가 가진 것을 고르세요.",
+"pics": [
+"🎒",
+"📏",
+"📚",
+"✏️",
+"✂️"
+],
+"ans": 1,
+"script": [
+{
+"sp": "G",
+"en": "What is this?",
+"ko": "이건 뭐야?"
+},
+{
+"sp": "B",
+"en": "It's my bag.",
+"ko": "내 가방이야."
+},
+{
+"sp": "G",
+"en": "Wow, it is nice!",
+"ko": "와, 멋지다!"
+}
+]
+},
+{
+"no": 4,
+"ask": "잘 듣고, 들려주는 숫자를 고르세요.",
+"choices": [
+"3",
+"5",
+"7",
+"8",
+"10"
+],
+"ans": 3,
+"script": [
+{
+"sp": "W",
+"en": "How many apples?",
+"ko": "사과가 몇 개니?"
+},
+{
+"sp": "B",
+"en": "Seven apples.",
+"ko": "사과 일곱 개요."
+}
+]
+},
+{
+"no": 5,
+"ask": "대화를 듣고, 여자아이가 좋아하는 색을 고르세요.",
+"pics": [
+"🔴",
+"🟡",
+"🔵",
+"🟢",
+"🟣"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "What color do you like?",
+"ko": "너는 무슨 색을 좋아해?"
+},
+{
+"sp": "G",
+"en": "I like blue.",
+"ko": "나는 파란색을 좋아해."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 두 사람의 관계를 고르세요.",
+"choices": [
+"엄마와 아들",
+"의사와 환자",
+"친구와 친구",
+"할아버지와 손녀",
+"선생님과 학생"
+],
+"ans": 5,
+"script": [
+{
+"sp": "W",
+"en": "Good morning, class.",
+"ko": "좋은 아침이에요, 여러분."
+},
+{
+"sp": "B",
+"en": "Good morning, Ms. Kim.",
+"ko": "안녕하세요, 김 선생님."
+},
+{
+"sp": "W",
+"en": "Sit down, please.",
+"ko": "자리에 앉으세요."
+}
+]
+},
+{
+"no": 7,
+"ask": "잘 듣고, 동물의 이름으로 알맞은 그림을 고르세요.",
+"pics": [
+"🦁",
+"🐯",
+"🐘",
+"🐵",
+"🐼"
+],
+"ans": 1,
+"script": [
+{
+"sp": "G",
+"en": "It's big. It's yellow. It's a lion.",
+"ko": "그것은 커. 노란색이야. 사자야."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 남자아이의 기분을 고르세요.",
+"choices": [
+"화나요",
+"슬퍼요",
+"기뻐요",
+"졸려요",
+"배고파요"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "How are you?",
+"ko": "기분이 어때?"
+},
+{
+"sp": "B",
+"en": "I'm happy. Today is my birthday!",
+"ko": "기뻐. 오늘이 내 생일이거든!"
+}
+]
+},
+{
+"no": 9,
+"ask": "대화를 듣고, 여자아이가 할 수 있는 것을 고르세요.",
+"pics": [
+"🏊",
+"⚽",
+"🚲",
+"⛸️",
+"🎹"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "Can you skate?",
+"ko": "너 스케이트 탈 줄 알아?"
+},
+{
+"sp": "G",
+"en": "Yes, I can.",
+"ko": "응, 탈 줄 알아."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"I'm ten.",
+"Nice to meet you.",
+"It's a cat.",
+"Yes, I can.",
+"I'm fine."
+],
+"ans": 2,
+"script": [
+{
+"sp": "B",
+"en": "Hi, I'm Minho. Nice to meet you.",
+"ko": "안녕, 나는 민호야. 만나서 반가워."
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e3-02",
+"level": "elem",
+"grade": 3,
+"kind": "made",
+"title": "초등 3학년 영어 듣기 2회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "잘 듣고, 알맞은 그림을 고르세요.",
+"pics": [
+"✈️",
+"🚗",
+"🚲",
+"🚆",
+"🚌"
+],
+"ans": 5,
+"script": [
+{
+"sp": "B",
+"en": "It's a bus.",
+"ko": "버스야."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 남자아이가 원하는 것을 고르세요.",
+"pics": [
+"🍪",
+"🍰",
+"🍦",
+"🥛",
+"🍕"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "Do you want some milk?",
+"ko": "우유 좀 줄까?"
+},
+{
+"sp": "B",
+"en": "No, thank you. I want ice cream.",
+"ko": "아니, 고마워. 나는 아이스크림을 원해."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 여자아이의 나이를 고르세요.",
+"choices": [
+"여덟 살",
+"아홉 살",
+"열 살",
+"열한 살",
+"열두 살"
+],
+"ans": 2,
+"script": [
+{
+"sp": "B",
+"en": "How old are you?",
+"ko": "너는 몇 살이야?"
+},
+{
+"sp": "G",
+"en": "I'm nine years old.",
+"ko": "나는 아홉 살이야."
+}
+]
+},
+{
+"no": 4,
+"ask": "잘 듣고, 들려주는 몸의 부분을 고르세요.",
+"pics": [
+"👃",
+"👂",
+"👀",
+"✋",
+"🦶"
+],
+"ans": 1,
+"script": [
+{
+"sp": "W",
+"en": "Touch your nose.",
+"ko": "코를 만져 보세요."
+}
+]
+},
+{
+"no": 5,
+"ask": "대화를 듣고, 고양이가 있는 곳을 고르세요.",
+"choices": [
+"책상 아래",
+"의자 위",
+"상자 안",
+"침대 위",
+"문 옆"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "Where is my cat?",
+"ko": "내 고양이 어디 있지?"
+},
+{
+"sp": "B",
+"en": "It's in the box.",
+"ko": "상자 안에 있어."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 남자아이의 가족 중 소개하는 사람을 고르세요.",
+"pics": [
+"👵",
+"👨",
+"👩",
+"👴",
+"👶"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "This is my grandfather.",
+"ko": "이분은 우리 할아버지야."
+},
+{
+"sp": "G",
+"en": "Hello. Nice to meet you.",
+"ko": "안녕하세요. 만나서 반가워요."
+}
+]
+},
+{
+"no": 7,
+"ask": "잘 듣고, 지금 무엇을 하라고 했는지 고르세요.",
+"choices": [
+"일어나세요",
+"책을 펴세요",
+"문을 여세요",
+"손을 드세요",
+"앉으세요"
+],
+"ans": 2,
+"script": [
+{
+"sp": "W",
+"en": "Open your book, please.",
+"ko": "책을 펴세요."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 여자아이가 가진 동물을 고르세요.",
+"pics": [
+"🐶",
+"🐦",
+"🐹",
+"🐱",
+"🐟"
+],
+"ans": 2,
+"script": [
+{
+"sp": "B",
+"en": "Do you have a dog?",
+"ko": "너 개 있어?"
+},
+{
+"sp": "G",
+"en": "No, I have a bird.",
+"ko": "아니, 나는 새가 있어."
+}
+]
+},
+{
+"no": 9,
+"ask": "잘 듣고, 날씨로 알맞은 것을 고르세요.",
+"choices": [
+"맑아요",
+"비가 와요",
+"흐려요",
+"눈이 와요",
+"바람이 불어요"
+],
+"ans": 4,
+"script": [
+{
+"sp": "G",
+"en": "It's snowing! Let's make a snowman.",
+"ko": "눈이 와! 눈사람 만들자."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"I'm Jina.",
+"It's red.",
+"Yes, it is.",
+"I'm sorry.",
+"Thank you."
+],
+"ans": 1,
+"script": [
+{
+"sp": "B",
+"en": "What is your name?",
+"ko": "네 이름은 뭐니?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e3-03",
+"level": "elem",
+"grade": 3,
+"kind": "made",
+"title": "초등 3학년 영어 듣기 3회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "잘 듣고, 알맞은 그림을 고르세요.",
+"pics": [
+"🍕",
+"🍔",
+"🍜",
+"🍙",
+"🥗"
+],
+"ans": 1,
+"script": [
+{
+"sp": "G",
+"en": "I want pizza.",
+"ko": "나는 피자를 원해."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 연필이 몇 자루인지 고르세요.",
+"choices": [
+"두 자루",
+"세 자루",
+"네 자루",
+"다섯 자루",
+"여섯 자루"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "How many pencils do you have?",
+"ko": "연필 몇 자루 있어?"
+},
+{
+"sp": "G",
+"en": "I have five pencils.",
+"ko": "다섯 자루 있어."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 남자아이가 좋아하는 운동을 고르세요.",
+"pics": [
+"⚽",
+"🎾",
+"⚾",
+"🏀",
+"🏸"
+],
+"ans": 4,
+"script": [
+{
+"sp": "G",
+"en": "Do you like soccer?",
+"ko": "너 축구 좋아해?"
+},
+{
+"sp": "B",
+"en": "No. I like basketball.",
+"ko": "아니. 나는 농구를 좋아해."
+}
+]
+},
+{
+"no": 4,
+"ask": "잘 듣고, 여자아이의 물건이 무슨 색인지 고르세요.",
+"choices": [
+"빨간색",
+"분홍색",
+"파란색",
+"노란색",
+"검은색"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "My cap is pink.",
+"ko": "내 모자는 분홍색이야."
+}
+]
+},
+{
+"no": 5,
+"ask": "잘 듣고, 알맞은 그림을 고르세요.",
+"pics": [
+"👕",
+"👗",
+"👖",
+"🧢",
+"🧦"
+],
+"ans": 2,
+"script": [
+{
+"sp": "W",
+"en": "It's a dress.",
+"ko": "원피스예요."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 남자아이가 지금 어떤지 고르세요.",
+"choices": [
+"배고파요",
+"추워요",
+"피곤해요",
+"목말라요",
+"더워요"
+],
+"ans": 4,
+"script": [
+{
+"sp": "G",
+"en": "Are you hungry?",
+"ko": "너 배고파?"
+},
+{
+"sp": "B",
+"en": "No, I'm not. I'm thirsty.",
+"ko": "아니. 나는 목말라."
+},
+{
+"sp": "G",
+"en": "Here is some water.",
+"ko": "여기 물 있어."
+}
+]
+},
+{
+"no": 7,
+"ask": "잘 듣고, 들려주는 동물을 고르세요.",
+"pics": [
+"🐴",
+"🐮",
+"🐷",
+"🐑",
+"🐔"
+],
+"ans": 1,
+"script": [
+{
+"sp": "B",
+"en": "Look at the horse. It can run fast.",
+"ko": "저 말 좀 봐. 빨리 달릴 수 있어."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 여자아이가 할 수 없는 것을 고르세요.",
+"choices": [
+"줄넘기",
+"노래하기",
+"자전거 타기",
+"피아노 치기",
+"수영하기"
+],
+"ans": 5,
+"script": [
+{
+"sp": "B",
+"en": "Can you swim?",
+"ko": "너 수영할 수 있어?"
+},
+{
+"sp": "G",
+"en": "No, I can't. But I can ride a bike.",
+"ko": "아니, 못 해. 하지만 자전거는 탈 수 있어."
+}
+]
+},
+{
+"no": 9,
+"ask": "잘 듣고, 두 사람이 헤어질 때 하는 말을 고르세요.",
+"choices": [
+"Hello.",
+"Thank you.",
+"Goodbye.",
+"I'm sorry.",
+"Good morning."
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "Goodbye, Tom. See you tomorrow.",
+"ko": "잘 가, 톰. 내일 봐."
+},
+{
+"sp": "B",
+"en": "Goodbye, Amy.",
+"ko": "잘 가, 에이미."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"Yes, I do.",
+"It's a pen.",
+"Me, too.",
+"It's sunny.",
+"I'm fine, thank you."
+],
+"ans": 5,
+"script": [
+{
+"sp": "W",
+"en": "How are you today?",
+"ko": "오늘 기분이 어때요?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e4-01",
+"level": "elem",
+"grade": 4,
+"kind": "made",
+"title": "초등 4학년 영어 듣기 1회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "대화를 듣고, 지금 몇 시인지 고르세요.",
+"choices": [
+"2시",
+"3시",
+"4시",
+"5시",
+"6시"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "What time is it?",
+"ko": "몇 시야?"
+},
+{
+"sp": "G",
+"en": "It's four o'clock.",
+"ko": "네 시야."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 오늘 날씨를 고르세요.",
+"pics": [
+"☀️",
+"🌧️",
+"☁️",
+"❄️",
+"💨"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "How's the weather?",
+"ko": "날씨가 어때?"
+},
+{
+"sp": "B",
+"en": "It's rainy. Take your umbrella.",
+"ko": "비가 와. 우산 챙겨."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 남자아이의 필통이 있는 곳을 고르세요.",
+"choices": [
+"책상 위",
+"의자 아래",
+"침대 옆",
+"가방 안",
+"창문 옆"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "Where's my pencil case?",
+"ko": "내 필통 어디 있지?"
+},
+{
+"sp": "G",
+"en": "It's in your bag.",
+"ko": "네 가방 안에 있어."
+}
+]
+},
+{
+"no": 4,
+"ask": "대화를 듣고, 여자아이가 할 수 있는 운동을 고르세요.",
+"pics": [
+"🥋",
+"⛸️",
+"🎿",
+"🏓",
+"🏊"
+],
+"ans": 1,
+"script": [
+{
+"sp": "B",
+"en": "Can you do taekwondo?",
+"ko": "너 태권도 할 수 있어?"
+},
+{
+"sp": "G",
+"en": "Yes, I can. I'm good at it.",
+"ko": "응, 할 수 있어. 나 잘해."
+}
+]
+},
+{
+"no": 5,
+"ask": "대화를 듣고, 공이 몇 개 있는지 고르세요.",
+"choices": [
+"6개",
+"8개",
+"10개",
+"12개",
+"15개"
+],
+"ans": 4,
+"script": [
+{
+"sp": "G",
+"en": "How many balls are there?",
+"ko": "공이 몇 개 있어?"
+},
+{
+"sp": "B",
+"en": "There are twelve balls.",
+"ko": "공이 열두 개 있어."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 남자아이가 입을 옷을 고르세요.",
+"pics": [
+"🩳",
+"👕",
+"🧥",
+"👗",
+"🧤"
+],
+"ans": 3,
+"script": [
+{
+"sp": "W",
+"en": "It's cold outside. Wear your coat.",
+"ko": "밖이 추워. 코트 입어."
+},
+{
+"sp": "B",
+"en": "Okay, Mom.",
+"ko": "네, 엄마."
+}
+]
+},
+{
+"no": 7,
+"ask": "대화를 듣고, 여자아이가 좋아하는 요일을 고르세요.",
+"choices": [
+"월요일",
+"수요일",
+"금요일",
+"토요일",
+"일요일"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "What day do you like?",
+"ko": "너는 무슨 요일이 좋아?"
+},
+{
+"sp": "G",
+"en": "I like Friday. I have an art class on Friday.",
+"ko": "나는 금요일이 좋아. 금요일에 미술 수업이 있거든."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 두 사람이 함께 할 일을 고르세요.",
+"pics": [
+"⚽",
+"🎬",
+"📚",
+"🎮",
+"🍳"
+],
+"ans": 1,
+"script": [
+{
+"sp": "B",
+"en": "Let's play soccer after school.",
+"ko": "방과 후에 축구하자."
+},
+{
+"sp": "G",
+"en": "Sounds good!",
+"ko": "좋아!"
+}
+]
+},
+{
+"no": 9,
+"ask": "대화를 듣고, 남자아이의 문제를 고르세요.",
+"choices": [
+"머리가 아파요",
+"이가 아파요",
+"배가 아파요",
+"다리가 아파요",
+"감기에 걸렸어요"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "What's wrong?",
+"ko": "무슨 일이야?"
+},
+{
+"sp": "B",
+"en": "I have a stomachache.",
+"ko": "배가 아파."
+},
+{
+"sp": "G",
+"en": "That's too bad.",
+"ko": "저런, 안됐다."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"It's Monday.",
+"Yes, I am.",
+"It's two o'clock.",
+"It's cloudy.",
+"I can swim."
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "How's the weather today?",
+"ko": "오늘 날씨 어때?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e4-02",
+"level": "elem",
+"grade": 4,
+"kind": "made",
+"title": "초등 4학년 영어 듣기 2회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "대화를 듣고, 두 사람이 만날 시각을 고르세요.",
+"choices": [
+"1시 30분",
+"2시",
+"2시 30분",
+"3시",
+"3시 30분"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "Let's meet at two thirty.",
+"ko": "두 시 반에 만나자."
+},
+{
+"sp": "B",
+"en": "Okay. See you then.",
+"ko": "좋아. 그때 봐."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 여자아이가 좋아하는 과일을 고르세요.",
+"pics": [
+"🍑",
+"🍒",
+"🍋",
+"🍍",
+"🍊"
+],
+"ans": 5,
+"script": [
+{
+"sp": "B",
+"en": "Do you like lemons?",
+"ko": "너 레몬 좋아해?"
+},
+{
+"sp": "G",
+"en": "No. I like oranges.",
+"ko": "아니. 나는 오렌지를 좋아해."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 남자아이가 찾는 물건이 있는 곳을 고르세요.",
+"choices": [
+"책상 위",
+"상자 옆",
+"소파 아래",
+"문 뒤",
+"가방 안"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "Mom, where is my cap?",
+"ko": "엄마, 제 모자 어디 있어요?"
+},
+{
+"sp": "W",
+"en": "It's under the sofa.",
+"ko": "소파 아래에 있어."
+}
+]
+},
+{
+"no": 4,
+"ask": "잘 듣고, 들려주는 날씨를 고르세요.",
+"pics": [
+"🌫️",
+"🌧️",
+"⛈️",
+"❄️",
+"☀️"
+],
+"ans": 5,
+"script": [
+{
+"sp": "W",
+"en": "It's sunny and warm today.",
+"ko": "오늘은 맑고 따뜻해요."
+}
+]
+},
+{
+"no": 5,
+"ask": "대화를 듣고, 여자아이의 생일을 고르세요.",
+"choices": [
+"3월 5일",
+"4월 5일",
+"5월 4일",
+"5월 5일",
+"6월 5일"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "When is your birthday?",
+"ko": "너 생일이 언제야?"
+},
+{
+"sp": "G",
+"en": "It's May fifth.",
+"ko": "5월 5일이야."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 남자아이가 할 수 있는 악기를 고르세요.",
+"pics": [
+"🎹",
+"🎸",
+"🥁",
+"🎻",
+"🎺"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "Can you play the piano?",
+"ko": "너 피아노 칠 수 있어?"
+},
+{
+"sp": "B",
+"en": "No, I can't. But I can play the drums.",
+"ko": "아니. 하지만 드럼은 칠 수 있어."
+}
+]
+},
+{
+"no": 7,
+"ask": "대화를 듣고, 여자아이가 몇 학년인지 고르세요.",
+"choices": [
+"2학년",
+"3학년",
+"4학년",
+"5학년",
+"6학년"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "What grade are you in?",
+"ko": "너 몇 학년이야?"
+},
+{
+"sp": "G",
+"en": "I'm in the fourth grade.",
+"ko": "나는 4학년이야."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 남자아이가 원하는 음식을 고르세요.",
+"pics": [
+"🍗",
+"🍝",
+"🌭",
+"🍔",
+"🍣"
+],
+"ans": 2,
+"script": [
+{
+"sp": "W",
+"en": "What do you want for dinner?",
+"ko": "저녁으로 뭐 먹고 싶니?"
+},
+{
+"sp": "B",
+"en": "I want spaghetti, please.",
+"ko": "스파게티 먹고 싶어요."
+}
+]
+},
+{
+"no": 9,
+"ask": "대화를 듣고, 여자아이가 하지 말라고 한 것을 고르세요.",
+"choices": [
+"먹지 마",
+"뛰지 마",
+"떠들지 마",
+"만지지 마",
+"앉지 마"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "Don't run in the hallway.",
+"ko": "복도에서 뛰지 마."
+},
+{
+"sp": "B",
+"en": "Oh, I'm sorry.",
+"ko": "아, 미안해."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"It's on the desk.",
+"I'm eleven.",
+"It's my book.",
+"It's three o'clock.",
+"It's hot."
+],
+"ans": 4,
+"script": [
+{
+"sp": "G",
+"en": "What time is it now?",
+"ko": "지금 몇 시야?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e4-03",
+"level": "elem",
+"grade": 4,
+"kind": "made",
+"title": "초등 4학년 영어 듣기 3회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "대화를 듣고, 남자아이가 지금 하고 있는 것을 고르세요.",
+"pics": [
+"🧹",
+"🎮",
+"🍳",
+"🛁",
+"📖"
+],
+"ans": 5,
+"script": [
+{
+"sp": "G",
+"en": "What are you doing?",
+"ko": "뭐 하고 있어?"
+},
+{
+"sp": "B",
+"en": "I'm reading a book.",
+"ko": "책 읽고 있어."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 바지의 값을 고르세요.",
+"choices": [
+"5,000원",
+"10,000원",
+"15,000원",
+"20,000원",
+"25,000원"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "How much are these pants?",
+"ko": "이 바지 얼마예요?"
+},
+{
+"sp": "M",
+"en": "They're fifteen thousand won.",
+"ko": "만오천 원이에요."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 여자아이가 좋아하는 동물을 고르세요.",
+"pics": [
+"🐧",
+"🐨",
+"🐬",
+"🦒",
+"🐢"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "What animal do you like?",
+"ko": "너는 무슨 동물을 좋아해?"
+},
+{
+"sp": "G",
+"en": "I like dolphins. They are smart.",
+"ko": "나는 돌고래를 좋아해. 똑똑하잖아."
+}
+]
+},
+{
+"no": 4,
+"ask": "대화를 듣고, 남자아이가 일어나는 시각을 고르세요.",
+"choices": [
+"6시",
+"6시 30분",
+"7시",
+"7시 30분",
+"8시"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "What time do you get up?",
+"ko": "너 몇 시에 일어나?"
+},
+{
+"sp": "B",
+"en": "I get up at seven.",
+"ko": "나는 일곱 시에 일어나."
+}
+]
+},
+{
+"no": 5,
+"ask": "잘 듣고, 들려주는 계절을 고르세요.",
+"pics": [
+"🌸",
+"🍂",
+"☀️",
+"⛄",
+"🌈"
+],
+"ans": 2,
+"script": [
+{
+"sp": "W",
+"en": "It is cool. The leaves are red and yellow. It is fall.",
+"ko": "시원해요. 나뭇잎이 빨갛고 노래요. 가을이에요."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 여자아이가 가려는 곳을 고르세요.",
+"choices": [
+"도서관",
+"수영장",
+"공원",
+"서점",
+"병원"
+],
+"ans": 2,
+"script": [
+{
+"sp": "B",
+"en": "Where are you going?",
+"ko": "어디 가?"
+},
+{
+"sp": "G",
+"en": "I'm going to the swimming pool.",
+"ko": "수영장에 가."
+}
+]
+},
+{
+"no": 7,
+"ask": "대화를 듣고, 남자아이의 장갑을 고르세요.",
+"pics": [
+"👟",
+"🧣",
+"🧢",
+"🧤",
+"🎒"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "Are these your gloves?",
+"ko": "이거 네 장갑이야?"
+},
+{
+"sp": "G",
+"en": "No, they aren't. They are Jimin's gloves.",
+"ko": "아니. 지민이 장갑이야."
+},
+{
+"sp": "B",
+"en": "Oh, I see.",
+"ko": "아, 그렇구나."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 두 사람이 이야기하는 과목을 고르세요.",
+"choices": [
+"과학",
+"수학",
+"음악",
+"체육",
+"미술"
+],
+"ans": 1,
+"script": [
+{
+"sp": "G",
+"en": "Do you like science?",
+"ko": "너 과학 좋아해?"
+},
+{
+"sp": "B",
+"en": "Yes, I do. It is fun.",
+"ko": "응, 좋아해. 재미있어."
+}
+]
+},
+{
+"no": 9,
+"ask": "대화를 듣고, 여자아이가 부탁한 것을 고르세요.",
+"choices": [
+"물 주기",
+"문 닫기",
+"불 켜기",
+"불 끄기",
+"창문 열기"
+],
+"ans": 5,
+"script": [
+{
+"sp": "G",
+"en": "It's hot. Can you open the window?",
+"ko": "덥다. 창문 좀 열어 줄래?"
+},
+{
+"sp": "B",
+"en": "Sure.",
+"ko": "물론이지."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"It's Sunday.",
+"I like pizza.",
+"I'm playing a game.",
+"Yes, please.",
+"I'm ten."
+],
+"ans": 3,
+"script": [
+{
+"sp": "W",
+"en": "What are you doing now?",
+"ko": "지금 뭐 하고 있니?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e5-01",
+"level": "elem",
+"grade": 5,
+"kind": "made",
+"title": "초등 5학년 영어 듣기 1회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "대화를 듣고, 여자아이가 좋아하는 과목을 고르세요.",
+"choices": [
+"국어",
+"수학",
+"영어",
+"미술",
+"음악"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "What's your favorite subject?",
+"ko": "네가 제일 좋아하는 과목은 뭐야?"
+},
+{
+"sp": "G",
+"en": "My favorite subject is art. I like drawing.",
+"ko": "내가 제일 좋아하는 과목은 미술이야. 그림 그리는 게 좋아."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 남자아이가 어제 한 일을 고르세요.",
+"choices": [
+"영화를 봤어요",
+"할머니 댁에 갔어요",
+"책을 읽었어요",
+"축구를 했어요",
+"숙제를 했어요"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "What did you do yesterday?",
+"ko": "어제 뭐 했어?"
+},
+{
+"sp": "B",
+"en": "I visited my grandmother.",
+"ko": "할머니 댁에 갔어."
+},
+{
+"sp": "G",
+"en": "That sounds nice.",
+"ko": "좋았겠다."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 우체국이 있는 곳을 고르세요.",
+"choices": [
+"학교 옆",
+"도서관과 서점 사이",
+"은행 뒤",
+"공원 건너편",
+"병원 앞"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "Excuse me. Where is the post office?",
+"ko": "실례합니다. 우체국이 어디에 있어요?"
+},
+{
+"sp": "M",
+"en": "It's between the library and the bookstore.",
+"ko": "도서관과 서점 사이에 있어요."
+},
+{
+"sp": "G",
+"en": "Thank you.",
+"ko": "고맙습니다."
+}
+]
+},
+{
+"no": 4,
+"ask": "대화를 듣고, 남자아이의 장래 희망을 고르세요.",
+"pics": [
+"👨‍🎨",
+"👩‍⚕️",
+"👨‍🚀",
+"👨‍🍳",
+"👮"
+],
+"ans": 4,
+"script": [
+{
+"sp": "G",
+"en": "What do you want to be?",
+"ko": "너는 뭐가 되고 싶어?"
+},
+{
+"sp": "B",
+"en": "I want to be a cook. I like cooking.",
+"ko": "나는 요리사가 되고 싶어. 요리하는 게 좋아."
+}
+]
+},
+{
+"no": 5,
+"ask": "대화를 듣고, 공책의 값을 고르세요.",
+"choices": [
+"500원",
+"800원",
+"1,000원",
+"1,500원",
+"2,000원"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "How much is this notebook?",
+"ko": "이 공책 얼마예요?"
+},
+{
+"sp": "W",
+"en": "It's one thousand five hundred won.",
+"ko": "천오백 원이에요."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 이 가방이 누구의 것인지 고르세요.",
+"choices": [
+"수지",
+"민수",
+"남자아이",
+"선생님",
+"톰"
+],
+"ans": 5,
+"script": [
+{
+"sp": "W",
+"en": "Whose bag is this?",
+"ko": "이건 누구 가방이니?"
+},
+{
+"sp": "B",
+"en": "It's Tom's.",
+"ko": "톰 거예요."
+}
+]
+},
+{
+"no": 7,
+"ask": "대화를 듣고, 여자아이가 지난 주말에 한 운동을 고르세요.",
+"pics": [
+"🏊",
+"🚴",
+"⛷️",
+"🏸",
+"🎳"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "What did you do last weekend?",
+"ko": "지난 주말에 뭐 했어?"
+},
+{
+"sp": "G",
+"en": "I went skiing with my family.",
+"ko": "가족이랑 스키 타러 갔어."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 남자아이가 가야 할 방향을 고르세요.",
+"choices": [
+"곧장 가서 왼쪽",
+"곧장 가서 오른쪽",
+"두 블록 가서 왼쪽",
+"뒤로 돌기",
+"두 블록 가서 오른쪽"
+],
+"ans": 5,
+"script": [
+{
+"sp": "B",
+"en": "How can I get to the museum?",
+"ko": "박물관에 어떻게 가요?"
+},
+{
+"sp": "W",
+"en": "Go straight two blocks and turn right.",
+"ko": "두 블록 곧장 가서 오른쪽으로 도세요."
+}
+]
+},
+{
+"no": 9,
+"ask": "대화를 듣고, 여자아이가 남자아이에게 하라고 한 것을 고르세요.",
+"choices": [
+"손 씻기",
+"양치하기",
+"일찍 자기",
+"물 마시기",
+"숙제하기"
+],
+"ans": 1,
+"script": [
+{
+"sp": "B",
+"en": "I'm hungry. Can I eat this cake?",
+"ko": "배고파. 이 케이크 먹어도 돼?"
+},
+{
+"sp": "G",
+"en": "Sure, but wash your hands first.",
+"ko": "그럼, 하지만 먼저 손부터 씻어."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"It's 2,000 won.",
+"I like math.",
+"I played badminton.",
+"Go straight.",
+"It's Mina's."
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "What did you do after school?",
+"ko": "방과 후에 뭐 했어?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e5-02",
+"level": "elem",
+"grade": 5,
+"kind": "made",
+"title": "초등 5학년 영어 듣기 2회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "대화를 듣고, 남자아이가 오늘 아침 늦은 까닭을 고르세요.",
+"choices": [
+"늦게 일어나서",
+"숙제를 하느라",
+"아파서",
+"버스를 놓쳐서",
+"길을 잃어서"
+],
+"ans": 4,
+"script": [
+{
+"sp": "W",
+"en": "You are late, Jun.",
+"ko": "준, 늦었구나."
+},
+{
+"sp": "B",
+"en": "I'm sorry. I missed the bus.",
+"ko": "죄송해요. 버스를 놓쳤어요."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 여자아이가 지금 하고 있는 일을 고르세요.",
+"pics": [
+"🍳",
+"🧹",
+"🧺",
+"🛏️",
+"🪴"
+],
+"ans": 1,
+"script": [
+{
+"sp": "B",
+"en": "What are you doing, Mom?",
+"ko": "엄마, 뭐 하세요?"
+},
+{
+"sp": "W",
+"en": "I'm cooking dinner.",
+"ko": "저녁 요리하고 있어."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 두 사람이 만날 장소를 고르세요.",
+"choices": [
+"학교 앞",
+"공원",
+"도서관",
+"버스 정류장",
+"영화관"
+],
+"ans": 5,
+"script": [
+{
+"sp": "G",
+"en": "Let's watch a movie this Saturday.",
+"ko": "이번 토요일에 영화 보자."
+},
+{
+"sp": "B",
+"en": "Good idea. Where should we meet?",
+"ko": "좋아. 어디서 만날까?"
+},
+{
+"sp": "G",
+"en": "Let's meet at the movie theater.",
+"ko": "영화관에서 만나자."
+}
+]
+},
+{
+"no": 4,
+"ask": "대화를 듣고, 남자아이가 일주일에 몇 번 수영하는지 고르세요.",
+"choices": [
+"한 번",
+"두 번",
+"세 번",
+"네 번",
+"매일"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "How often do you swim?",
+"ko": "너 얼마나 자주 수영해?"
+},
+{
+"sp": "B",
+"en": "I swim three times a week.",
+"ko": "일주일에 세 번 수영해."
+}
+]
+},
+{
+"no": 5,
+"ask": "대화를 듣고, 여자아이가 산 물건을 고르세요.",
+"pics": [
+"👟",
+"🎒",
+"🧢",
+"☂️",
+"⌚"
+],
+"ans": 5,
+"script": [
+{
+"sp": "B",
+"en": "Nice watch! Is it new?",
+"ko": "시계 멋지다! 새거야?"
+},
+{
+"sp": "G",
+"en": "Yes. I bought it yesterday.",
+"ko": "응. 어제 샀어."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 남자아이의 생일 파티 날짜를 고르세요.",
+"choices": [
+"7월 2일",
+"7월 12일",
+"7월 20일",
+"8월 2일",
+"8월 12일"
+],
+"ans": 2,
+"script": [
+{
+"sp": "B",
+"en": "Can you come to my birthday party?",
+"ko": "내 생일 파티에 올 수 있어?"
+},
+{
+"sp": "G",
+"en": "When is it?",
+"ko": "언제인데?"
+},
+{
+"sp": "B",
+"en": "It's on July twelfth.",
+"ko": "7월 12일이야."
+}
+]
+},
+{
+"no": 7,
+"ask": "대화를 듣고, 여자아이가 방학에 한 일을 고르세요.",
+"choices": [
+"캠핑을 갔어요",
+"영어 캠프에 갔어요",
+"바다에 갔어요",
+"집에서 쉬었어요",
+"삼촌 댁에 갔어요"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "How was your vacation?",
+"ko": "방학 어땠어?"
+},
+{
+"sp": "G",
+"en": "It was great. I went to the beach.",
+"ko": "좋았어. 바닷가에 갔어."
+},
+{
+"sp": "B",
+"en": "Wow, did you swim?",
+"ko": "와, 수영했어?"
+},
+{
+"sp": "G",
+"en": "Yes, I did.",
+"ko": "응, 했어."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 남자아이가 찾는 장소를 고르세요.",
+"pics": [
+"🏥",
+"🏦",
+"🏫",
+"🚉",
+"🏪"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "Excuse me. I'm looking for the train station.",
+"ko": "실례합니다. 기차역을 찾고 있어요."
+},
+{
+"sp": "W",
+"en": "It's next to the bank.",
+"ko": "은행 옆에 있어요."
+}
+]
+},
+{
+"no": 9,
+"ask": "대화를 듣고, 여자아이의 문제를 고르세요.",
+"choices": [
+"열이 나요",
+"목이 아파요",
+"콧물이 나요",
+"배가 아파요",
+"이가 아파요"
+],
+"ans": 2,
+"script": [
+{
+"sp": "B",
+"en": "You look sick. What's wrong?",
+"ko": "아파 보여. 무슨 일이야?"
+},
+{
+"sp": "G",
+"en": "I have a sore throat.",
+"ko": "목이 아파."
+},
+{
+"sp": "B",
+"en": "Drink some warm water.",
+"ko": "따뜻한 물 좀 마셔."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"Turn left at the corner.",
+"I went to Busan.",
+"It's mine.",
+"I swim once a week.",
+"I want to be a pilot."
+],
+"ans": 2,
+"script": [
+{
+"sp": "B",
+"en": "Where did you go last summer?",
+"ko": "지난 여름에 어디 갔어?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e5-03",
+"level": "elem",
+"grade": 5,
+"kind": "made",
+"title": "초등 5학년 영어 듣기 3회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "대화를 듣고, 남자아이가 주말에 할 일을 고르세요.",
+"choices": [
+"자전거 타기",
+"방 청소하기",
+"쿠키 굽기",
+"할머니 댁 가기",
+"영화 보기"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "What will you do this weekend?",
+"ko": "이번 주말에 뭐 할 거야?"
+},
+{
+"sp": "B",
+"en": "I'll bake cookies with my sister.",
+"ko": "여동생이랑 쿠키 구울 거야."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 여자아이가 가장 좋아하는 계절을 고르세요.",
+"pics": [
+"🌈",
+"🏖️",
+"🍁",
+"⛄",
+"🌸"
+],
+"ans": 5,
+"script": [
+{
+"sp": "B",
+"en": "Which season do you like?",
+"ko": "너는 어느 계절이 좋아?"
+},
+{
+"sp": "G",
+"en": "I like spring. I can see many flowers.",
+"ko": "나는 봄이 좋아. 꽃을 많이 볼 수 있잖아."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 두 사람이 이야기하는 사람을 고르세요.",
+"choices": [
+"머리가 길고 안경을 썼어요",
+"키가 작고 모자를 썼어요",
+"키가 크고 안경을 썼어요",
+"머리가 짧고 모자를 썼어요",
+"키가 크고 모자를 썼어요"
+],
+"ans": 1,
+"script": [
+{
+"sp": "B",
+"en": "Who is your sister?",
+"ko": "누가 네 언니야?"
+},
+{
+"sp": "G",
+"en": "She has long hair. She is wearing glasses.",
+"ko": "머리가 길어. 안경을 쓰고 있어."
+}
+]
+},
+{
+"no": 4,
+"ask": "대화를 듣고, 남자아이가 산 사과의 수를 고르세요.",
+"choices": [
+"2개",
+"4개",
+"5개",
+"6개",
+"8개"
+],
+"ans": 4,
+"script": [
+{
+"sp": "M",
+"en": "How many apples do you want?",
+"ko": "사과 몇 개 줄까?"
+},
+{
+"sp": "B",
+"en": "Six apples, please.",
+"ko": "여섯 개 주세요."
+}
+]
+},
+{
+"no": 5,
+"ask": "대화를 듣고, 여자아이가 탈 것을 고르세요.",
+"pics": [
+"🚌",
+"🚲",
+"🚕",
+"🚇",
+"🚶"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "How do you go to the museum?",
+"ko": "박물관에 어떻게 가?"
+},
+{
+"sp": "G",
+"en": "I go there by subway.",
+"ko": "지하철로 가."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 남자아이가 지금 하는 일을 고르세요.",
+"choices": [
+"설거지",
+"강아지 산책",
+"피아노 연습",
+"빨래 개기",
+"숙제"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "Where are you going?",
+"ko": "어디 가?"
+},
+{
+"sp": "B",
+"en": "I'm walking my dog.",
+"ko": "강아지 산책시키고 있어."
+}
+]
+},
+{
+"no": 7,
+"ask": "대화를 듣고, 여자아이가 남자아이에게 빌려준 것을 고르세요.",
+"choices": [
+"자",
+"지우개",
+"연필",
+"가위",
+"풀"
+],
+"ans": 2,
+"script": [
+{
+"sp": "B",
+"en": "Can I borrow your eraser?",
+"ko": "네 지우개 빌려도 돼?"
+},
+{
+"sp": "G",
+"en": "Sure. Here you are.",
+"ko": "그럼. 여기 있어."
+},
+{
+"sp": "B",
+"en": "Thanks.",
+"ko": "고마워."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 남자아이가 어제 본 동물을 고르세요.",
+"pics": [
+"🦁",
+"🐻",
+"🐘",
+"🦒",
+"🐒"
+],
+"ans": 4,
+"script": [
+{
+"sp": "G",
+"en": "What did you see at the zoo?",
+"ko": "동물원에서 뭐 봤어?"
+},
+{
+"sp": "B",
+"en": "I saw a giraffe. It was very tall.",
+"ko": "기린을 봤어. 정말 키가 컸어."
+}
+]
+},
+{
+"no": 9,
+"ask": "대화를 듣고, 여자아이의 장래 희망을 고르세요.",
+"choices": [
+"수의사",
+"가수",
+"선생님",
+"과학자",
+"작가"
+],
+"ans": 1,
+"script": [
+{
+"sp": "B",
+"en": "What do you want to be?",
+"ko": "너는 뭐가 되고 싶어?"
+},
+{
+"sp": "G",
+"en": "I want to be an animal doctor. I love animals.",
+"ko": "수의사가 되고 싶어. 나는 동물을 정말 좋아해."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"In the park.",
+"At six.",
+"With my friends.",
+"Every day.",
+"By bus."
+],
+"ans": 5,
+"script": [
+{
+"sp": "W",
+"en": "How do you go to school?",
+"ko": "학교에 어떻게 가니?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e6-01",
+"level": "elem",
+"grade": 6,
+"kind": "made",
+"title": "초등 6학년 영어 듣기 1회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "대화를 듣고, 여자아이가 이번 방학에 할 일을 고르세요.",
+"choices": [
+"수영 배우기",
+"봉사 활동하기",
+"중국어 배우기",
+"캠핑 가기",
+"책 쓰기"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "What are you going to do this vacation?",
+"ko": "이번 방학에 뭐 할 거야?"
+},
+{
+"sp": "G",
+"en": "I'm going to learn Chinese.",
+"ko": "중국어를 배울 거야."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 남자아이가 아픈 곳을 고르세요.",
+"choices": [
+"머리",
+"목",
+"다리",
+"팔",
+"등"
+],
+"ans": 4,
+"script": [
+{
+"sp": "G",
+"en": "What's wrong with you?",
+"ko": "어디 아파?"
+},
+{
+"sp": "B",
+"en": "I hurt my arm. I fell off my bike.",
+"ko": "팔을 다쳤어. 자전거에서 떨어졌거든."
+},
+{
+"sp": "G",
+"en": "Oh, no. Go see a doctor.",
+"ko": "저런. 병원에 가 봐."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 두 사람 가운데 키가 더 큰 사람을 고르세요.",
+"choices": [
+"민호",
+"수지",
+"둘이 같아요",
+"알 수 없어요",
+"선생님"
+],
+"ans": 2,
+"script": [
+{
+"sp": "B",
+"en": "Suji, you are taller than me.",
+"ko": "수지야, 너 나보다 키가 크다."
+},
+{
+"sp": "G",
+"en": "Yes. I'm 150 centimeters tall.",
+"ko": "응. 나는 150센티미터야."
+}
+]
+},
+{
+"no": 4,
+"ask": "대화를 듣고, 남자아이가 초대를 거절한 까닭을 고르세요.",
+"choices": [
+"숙제가 많아서",
+"피아노 수업이 있어서",
+"가족 여행을 가서",
+"아파서",
+"할머니 댁에 가서"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "Can you come to my party on Friday?",
+"ko": "금요일에 내 파티에 올 수 있어?"
+},
+{
+"sp": "B",
+"en": "Sorry, I can't. I have a piano lesson.",
+"ko": "미안, 못 가. 피아노 수업이 있어."
+}
+]
+},
+{
+"no": 5,
+"ask": "대화를 듣고, 여자아이의 장래 희망과 관계있는 것을 고르세요.",
+"pics": [
+"🔬",
+"🎤",
+"⚽",
+"✈️",
+"🖌️"
+],
+"ans": 4,
+"script": [
+{
+"sp": "B",
+"en": "What do you want to be in the future?",
+"ko": "너는 나중에 뭐가 되고 싶어?"
+},
+{
+"sp": "G",
+"en": "I want to be a pilot. I want to travel around the world.",
+"ko": "조종사가 되고 싶어. 세계 여행을 하고 싶거든."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 남자아이가 일주일에 책을 몇 권 읽는지 고르세요.",
+"choices": [
+"한 권",
+"두 권",
+"세 권",
+"네 권",
+"다섯 권"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "How many books do you read a week?",
+"ko": "일주일에 책 몇 권 읽어?"
+},
+{
+"sp": "B",
+"en": "I read two books a week.",
+"ko": "일주일에 두 권 읽어."
+}
+]
+},
+{
+"no": 7,
+"ask": "대화를 듣고, 여자아이가 남자아이에게 해 준 충고를 고르세요.",
+"choices": [
+"쉬어",
+"물을 많이 마셔",
+"운동해",
+"채소를 먹어",
+"일찍 자"
+],
+"ans": 5,
+"script": [
+{
+"sp": "B",
+"en": "I'm always tired in the morning.",
+"ko": "나는 아침마다 피곤해."
+},
+{
+"sp": "G",
+"en": "You should go to bed early.",
+"ko": "일찍 자는 게 좋겠어."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 두 사람이 공원에서 할 일을 고르세요.",
+"choices": [
+"배드민턴",
+"연날리기",
+"쓰레기 줍기",
+"자전거 타기",
+"그림 그리기"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "Let's clean up the park this Sunday.",
+"ko": "이번 일요일에 공원 청소하자."
+},
+{
+"sp": "B",
+"en": "That's a good idea. Let's pick up trash.",
+"ko": "좋은 생각이야. 쓰레기를 줍자."
+}
+]
+},
+{
+"no": 9,
+"ask": "대화를 듣고, 남자아이가 더 좋아하는 것을 고르세요.",
+"pics": [
+"🐶",
+"🐢",
+"🐹",
+"🐰",
+"🐱"
+],
+"ans": 5,
+"script": [
+{
+"sp": "G",
+"en": "Which do you like better, dogs or cats?",
+"ko": "개랑 고양이 중에 뭐가 더 좋아?"
+},
+{
+"sp": "B",
+"en": "I like cats better. They are quiet.",
+"ko": "고양이가 더 좋아. 조용하잖아."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"I have a headache.",
+"I'm going to visit Jeju.",
+"I'm taller than you.",
+"Twice a week.",
+"I like summer better."
+],
+"ans": 1,
+"script": [
+{
+"sp": "W",
+"en": "You look pale. What's the matter?",
+"ko": "얼굴이 창백해 보이는구나. 무슨 일이니?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e6-02",
+"level": "elem",
+"grade": 6,
+"kind": "made",
+"title": "초등 6학년 영어 듣기 2회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "대화를 듣고, 남자아이가 지난 주말에 한 일을 고르세요.",
+"choices": [
+"봉사 활동",
+"등산",
+"낚시",
+"박물관 견학",
+"요리 대회"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "What did you do last weekend?",
+"ko": "지난 주말에 뭐 했어?"
+},
+{
+"sp": "B",
+"en": "I went hiking with my dad. The mountain was beautiful.",
+"ko": "아빠랑 등산을 했어. 산이 아름다웠어."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 여자아이가 학교에 오는 데 걸리는 시간을 고르세요.",
+"choices": [
+"5분",
+"10분",
+"15분",
+"20분",
+"30분"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "How long does it take to get to school?",
+"ko": "학교 오는 데 얼마나 걸려?"
+},
+{
+"sp": "G",
+"en": "It takes fifteen minutes on foot.",
+"ko": "걸어서 15분 걸려."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 남자아이가 사려는 것을 고르세요.",
+"pics": [
+"🎧",
+"🏀",
+"🎮",
+"📱",
+"⚽"
+],
+"ans": 1,
+"script": [
+{
+"sp": "W",
+"en": "May I help you?",
+"ko": "도와드릴까요?"
+},
+{
+"sp": "B",
+"en": "Yes. I'm looking for headphones.",
+"ko": "네. 헤드폰을 찾고 있어요."
+},
+{
+"sp": "W",
+"en": "How about these?",
+"ko": "이건 어때요?"
+}
+]
+},
+{
+"no": 4,
+"ask": "대화를 듣고, 두 사람이 만나기로 한 시각을 고르세요.",
+"choices": [
+"10시",
+"10시 30분",
+"11시",
+"11시 30분",
+"12시"
+],
+"ans": 4,
+"script": [
+{
+"sp": "G",
+"en": "What time shall we meet?",
+"ko": "몇 시에 만날까?"
+},
+{
+"sp": "B",
+"en": "How about eleven thirty?",
+"ko": "열한 시 반 어때?"
+},
+{
+"sp": "G",
+"en": "Okay. See you then.",
+"ko": "좋아. 그때 봐."
+}
+]
+},
+{
+"no": 5,
+"ask": "대화를 듣고, 여자아이가 가장 잘하는 것을 고르세요.",
+"choices": [
+"노래하기",
+"그림 그리기",
+"춤추기",
+"수영하기",
+"요리하기"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "What are you good at?",
+"ko": "너는 뭘 잘해?"
+},
+{
+"sp": "G",
+"en": "I'm good at dancing. I practice every day.",
+"ko": "나는 춤을 잘 춰. 매일 연습해."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 남자아이의 형에 대한 설명으로 알맞은 것을 고르세요.",
+"choices": [
+"나이가 12살이에요",
+"안경을 썼어요",
+"축구 선수예요",
+"키가 작아요",
+"중학생이에요"
+],
+"ans": 5,
+"script": [
+{
+"sp": "G",
+"en": "Is that your brother?",
+"ko": "저 사람이 네 형이야?"
+},
+{
+"sp": "B",
+"en": "Yes. He is a middle school student.",
+"ko": "응. 형은 중학생이야."
+},
+{
+"sp": "G",
+"en": "He is very tall!",
+"ko": "정말 키가 크다!"
+}
+]
+},
+{
+"no": 7,
+"ask": "대화를 듣고, 내일 날씨를 고르세요.",
+"pics": [
+"❄️",
+"🌧️",
+"☁️",
+"☀️",
+"⛈️"
+],
+"ans": 1,
+"script": [
+{
+"sp": "B",
+"en": "What will the weather be like tomorrow?",
+"ko": "내일 날씨는 어떨까?"
+},
+{
+"sp": "G",
+"en": "It will snow tomorrow.",
+"ko": "내일은 눈이 올 거래."
+},
+{
+"sp": "B",
+"en": "Great! Let's make a snowman.",
+"ko": "좋아! 눈사람 만들자."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 여자아이가 걱정하는 까닭을 고르세요.",
+"choices": [
+"시험이 있어서",
+"지갑을 잃어버려서",
+"강아지가 아파서",
+"늦잠을 자서",
+"친구와 싸워서"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "You look worried. What's up?",
+"ko": "걱정 있어 보여. 무슨 일이야?"
+},
+{
+"sp": "G",
+"en": "My dog is sick.",
+"ko": "우리 강아지가 아파."
+},
+{
+"sp": "B",
+"en": "I'm sorry to hear that.",
+"ko": "그 말을 들으니 안됐다."
+}
+]
+},
+{
+"no": 9,
+"ask": "대화를 듣고, 남자아이가 도서관에서 하지 말아야 할 것을 고르세요.",
+"choices": [
+"뛰기",
+"자기",
+"떠들기",
+"먹기",
+"전화하기"
+],
+"ans": 4,
+"script": [
+{
+"sp": "W",
+"en": "You can't eat food in the library.",
+"ko": "도서관에서는 음식을 먹으면 안 돼요."
+},
+{
+"sp": "B",
+"en": "Oh, I'm sorry. I'll put it away.",
+"ko": "아, 죄송해요. 치울게요."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"It takes ten minutes.",
+"I'm good at singing.",
+"I went fishing.",
+"It will be sunny.",
+"Here you are."
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "What are you good at?",
+"ko": "너는 뭘 잘해?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+},
+{
+"slug": "e6-03",
+"level": "elem",
+"grade": 6,
+"kind": "made",
+"title": "초등 6학년 영어 듣기 3회",
+"data": {
+"qs": [
+{
+"no": 1,
+"ask": "대화를 듣고, 여자아이가 지금 가려는 곳을 고르세요.",
+"choices": [
+"우체국",
+"병원",
+"서점",
+"경찰서",
+"제과점"
+],
+"ans": 5,
+"script": [
+{
+"sp": "B",
+"en": "Where are you going?",
+"ko": "어디 가?"
+},
+{
+"sp": "G",
+"en": "I'm going to the bakery. I want to buy some bread.",
+"ko": "빵집에 가. 빵 좀 사려고."
+}
+]
+},
+{
+"no": 2,
+"ask": "대화를 듣고, 남자아이가 어젯밤 늦게 잔 까닭을 고르세요.",
+"choices": [
+"게임을 해서",
+"숙제를 해서",
+"영화를 봐서",
+"책을 읽어서",
+"배가 아파서"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "You look sleepy.",
+"ko": "졸려 보여."
+},
+{
+"sp": "B",
+"en": "I watched a movie late last night.",
+"ko": "어젯밤 늦게 영화를 봤어."
+}
+]
+},
+{
+"no": 3,
+"ask": "대화를 듣고, 두 사람이 함께 할 운동을 고르세요.",
+"pics": [
+"⛳",
+"🏸",
+"⚾",
+"🏐",
+"🏓"
+],
+"ans": 5,
+"script": [
+{
+"sp": "B",
+"en": "Let's play table tennis after lunch.",
+"ko": "점심 먹고 탁구 치자."
+},
+{
+"sp": "G",
+"en": "Sure. That sounds fun.",
+"ko": "그래. 재미있겠다."
+}
+]
+},
+{
+"no": 4,
+"ask": "대화를 듣고, 여자아이가 가족과 함께 사는 사람 수를 고르세요.",
+"choices": [
+"세 명",
+"네 명",
+"다섯 명",
+"여섯 명",
+"일곱 명"
+],
+"ans": 3,
+"script": [
+{
+"sp": "B",
+"en": "How many people are there in your family?",
+"ko": "가족이 몇 명이야?"
+},
+{
+"sp": "G",
+"en": "There are five people in my family.",
+"ko": "우리 가족은 다섯 명이야."
+}
+]
+},
+{
+"no": 5,
+"ask": "대화를 듣고, 남자아이가 하겠다고 한 것을 고르세요.",
+"choices": [
+"자원봉사",
+"용돈 모으기",
+"분리수거하기",
+"음식 남기지 않기",
+"물 아껴 쓰기"
+],
+"ans": 3,
+"script": [
+{
+"sp": "G",
+"en": "How can we save the Earth?",
+"ko": "지구를 어떻게 지킬 수 있을까?"
+},
+{
+"sp": "B",
+"en": "I will recycle paper and plastic.",
+"ko": "나는 종이와 플라스틱을 분리수거할 거야."
+}
+]
+},
+{
+"no": 6,
+"ask": "대화를 듣고, 여자아이가 할 일을 고르세요.",
+"pics": [
+"🧹",
+"🧺",
+"🍽️",
+"🌱",
+"🐕"
+],
+"ans": 4,
+"script": [
+{
+"sp": "W",
+"en": "Can you water the plants, Sora?",
+"ko": "소라야, 화분에 물 좀 줄래?"
+},
+{
+"sp": "G",
+"en": "Okay, Mom.",
+"ko": "네, 엄마."
+}
+]
+},
+{
+"no": 7,
+"ask": "대화를 듣고, 남자아이가 좋아하는 음식의 맛을 고르세요.",
+"choices": [
+"달아요",
+"매워요",
+"짜요",
+"셔요",
+"써요"
+],
+"ans": 2,
+"script": [
+{
+"sp": "G",
+"en": "Do you like this soup?",
+"ko": "이 수프 좋아해?"
+},
+{
+"sp": "B",
+"en": "Yes. I like spicy food.",
+"ko": "응. 나는 매운 음식을 좋아해."
+}
+]
+},
+{
+"no": 8,
+"ask": "대화를 듣고, 두 사람이 할 일로 알맞은 것을 고르세요.",
+"choices": [
+"미술관 가기",
+"선물 사기",
+"자전거 고치기",
+"과학 숙제하기",
+"영어 공부하기"
+],
+"ans": 2,
+"script": [
+{
+"sp": "B",
+"en": "Tomorrow is Mom's birthday.",
+"ko": "내일 엄마 생신이야."
+},
+{
+"sp": "G",
+"en": "Let's buy a present for her.",
+"ko": "엄마 선물 사자."
+},
+{
+"sp": "B",
+"en": "Good idea.",
+"ko": "좋은 생각이야."
+}
+]
+},
+{
+"no": 9,
+"ask": "대화를 듣고, 여자아이가 남자아이에게 고마워하는 까닭을 고르세요.",
+"choices": [
+"숙제를 도와줘서",
+"가방을 들어줘서",
+"길을 알려줘서",
+"우산을 빌려줘서",
+"생일을 축하해 줘서"
+],
+"ans": 4,
+"script": [
+{
+"sp": "G",
+"en": "Thank you for lending me your umbrella.",
+"ko": "우산 빌려줘서 고마워."
+},
+{
+"sp": "B",
+"en": "You're welcome.",
+"ko": "천만에."
+}
+]
+},
+{
+"no": 10,
+"ask": "잘 듣고, 질문에 알맞은 대답을 고르세요.",
+"choices": [
+"Five people.",
+"I'll recycle cans.",
+"It's spicy.",
+"Me, too.",
+"I watched a movie."
+],
+"ans": 1,
+"script": [
+{
+"sp": "B",
+"en": "How many people are there in your family?",
+"ko": "너희 가족은 몇 명이야?"
+},
+{
+"sp": "N",
+"en": "What is the best answer?",
+"ko": "가장 알맞은 대답은 무엇일까요?"
+}
+]
+}
+]
+}
+}
+]
+}

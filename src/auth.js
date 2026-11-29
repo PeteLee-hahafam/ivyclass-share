@@ -1,13 +1,16 @@
-import { HttpError, json, readJson, str, int, now, randomToken, randomDigits, hashPassword, safeEqual, parseCookies, cookie, getSettings, sha256Hex, logoUrl, setSettings } from './util.js';
+import { HttpError, json, readJson, str, int, now, randomToken, randomDigits, hashPassword, safeEqual, parseCookies, cookie, getSettings, sha256Hex, logoUrl, logoVer, appIconVer, setSettings } from './util.js';
 
 const COOKIE = 'ivy_s';
 const DAY = 86400;
+
+// 로그인 쿠키 값 (없으면 빈 글자)
+export const sessionToken = (request) => parseCookies(request)[COOKIE] || '';
 
 export async function currentUser(request, env) {
   const token = parseCookies(request)[COOKIE];
   if (!token) return null;
   const row = await env.DB.prepare(
-    `SELECT s.token, s.expires_at, u.id, u.role, u.login_id, u.name, u.class_id, u.active
+    `SELECT s.token, s.expires_at, u.id, u.role, u.staff, u.login_id, u.name, u.class_id, u.active, u.hw_from
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`,
   )
     .bind(token)
@@ -18,12 +21,20 @@ export async function currentUser(request, env) {
   if (row.expires_at - now() < life / 2) {
     await env.DB.prepare('UPDATE sessions SET expires_at = ? WHERE token = ?').bind(now() + life, token).run();
   }
-  return { id: row.id, role: row.role, login_id: row.login_id, name: row.name, class_id: row.class_id, token };
+  return { id: row.id, role: row.role, staff: !!row.staff, login_id: row.login_id, name: row.name, class_id: row.class_id, token };
 }
 
 export function requireRole(user, role) {
   if (!user) throw new HttpError(401, '로그인이 필요해요.', 'login_required');
   if (role && user.role !== role) throw new HttpError(403, '권한이 없어요.', 'forbidden');
+}
+
+// 원장님(처음 만든 선생님 계정)만: 학원 정보, 판서 스타일, 엔진 연결, 로고, 복구 코드, 선생님 계정
+// 원장님이 더한 선생님(staff)은 강의, 반, 학생, 과제는 같이 쓰고 이것만 못 바꿔요
+export const isOwner = (user) => !!user && user.role === 'admin' && !user.staff;
+export function requireOwner(user) {
+  requireRole(user, 'admin');
+  if (user.staff) throw new HttpError(403, '이 설정은 원장님 계정에서만 바꿀 수 있어요.', 'owner_only');
 }
 
 async function tooManyAttempts(env, key, limit = 8) {
@@ -99,6 +110,13 @@ export async function handleAuth(request, env, path, user) {
       has_admin: admin.n > 0,
       needs_code: !!env.SETUP_CODE,
       logo_url: logoUrl(s),
+      // 휴대폰 앱: 아이콘 아래 이름, 지금 쓰는 앱 아이콘 버전(없으면 기본 아이콘), 원장님 화면이 로고가 바뀌었는지 맞춰 볼 값
+      app_label: s.app_label,
+      app_icon: appIconVer(s),
+      app_icon_mode: s.app_icon_mode,
+      app_icon_bg: s.app_icon_bg,
+      app_icon_from: s.app_icon_from,
+      logo_ver: logoVer(s),
     });
   }
 
@@ -167,8 +185,9 @@ export async function handleAuth(request, env, path, user) {
   }
 
   if (path === '/api/admin/recovery') {
-    // 설정 → 내 계정: 복구 코드가 있는지 보고, 지금 비밀번호를 확인한 뒤 새로 만들어요
-    requireRole(user, 'admin');
+    // 설정 → 내 계정: 복구 코드가 있는지 보고, 지금 비밀번호를 확인한 뒤 새로 만들어요.
+    // 복구 코드로는 모든 선생님 계정의 비밀번호를 다시 정할 수 있어서 원장님만 만들어요
+    requireOwner(user);
     if (request.method === 'GET') {
       const s = await getSettings(env);
       return json({ ready: s.recovery_at > 0, made_at: s.recovery_at || null, master: masterKey(env).length >= 8 });
@@ -204,7 +223,7 @@ export async function handleAuth(request, env, path, user) {
     }
     await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(keys[0]).run();
     const setCookie = await startSession(env, request, u);
-    return json({ ok: true, user: { id: u.id, role: u.role, name: u.name, login_id: u.login_id } }, 200, { 'Set-Cookie': setCookie });
+    return json({ ok: true, user: { id: u.id, role: u.role, owner: u.role === 'admin' && !u.staff, name: u.name, login_id: u.login_id } }, 200, { 'Set-Cookie': setCookie });
   }
 
   if (path === '/api/logout' && request.method === 'POST') {
@@ -220,7 +239,7 @@ export async function handleAuth(request, env, path, user) {
       const c = await env.DB.prepare('SELECT name FROM classes WHERE id = ?').bind(user.class_id).first();
       class_name = c ? c.name : null;
     }
-    return json({ user: { id: user.id, role: user.role, name: user.name, login_id: user.login_id, class_id: user.class_id, class_name } });
+    return json({ user: { id: user.id, role: user.role, owner: isOwner(user), name: user.name, login_id: user.login_id, class_id: user.class_id, class_name } });
   }
 
   if (path === '/api/me/password' && request.method === 'POST') {

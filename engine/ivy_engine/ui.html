@@ -37,6 +37,8 @@
   .hlbar i { position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; background: var(--hl); border-radius: 99px; transition: width .6s ease; }
   
   .note { font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .wait { grid-column: 1 / -1; margin-top: 10px; padding: 10px 13px; border-radius: 12px; background: #fdf3d8; border: 1px solid #f0dfa2; font-size: 13.5px; color: var(--ink2); }
+  .wait a { color: var(--board); font-weight: 700; }
 
   .step { display: grid; grid-template-columns: 44px 1fr; gap: 0 14px; }
   .step + .step { border-top: 1px solid var(--line2); margin-top: 22px; padding-top: 22px; }
@@ -107,6 +109,9 @@
       <div class="meta" id="academy" style="grid-column:1/-1">-</div>
       <div class="hlbar hide" id="jobbar"><i id="jobfill"></i></div>
       <div class="meta hide" id="jobmsg" style="grid-column:1/-1"></div>
+      <div class="meta hide" id="grmsg" style="grid-column:1/-1"></div>
+      <div class="meta hide" id="grkmsg" style="grid-column:1/-1"></div>
+      <div class="wait hide" id="creditwait">Claude API 크레딧이 없어서 대본과 문제 만들기를 멈춰 두었어요. <a href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener">Claude Console 결제 화면</a>에서 충전하면 몇 분 안에 저절로 이어서 만들어요. 영상, 자막, 학생 이름 목소리는 그동안에도 만들어요.</div>
     </div>
     <p class="note">이 화면은 닫아도 돼요. 검은 엔진 창을 닫으면 엔진이 멈춰요.</p>
   </section>
@@ -305,9 +310,19 @@ async function refresh() {
   $('academy').textContent = st.connected ? `${st.academy || ''} 강의실에 연결됨 (${st.origin})` : '아직 강의실에 연결되지 않았어요';
   $('done').textContent = `이번에 만든 것 ${st.done_count}개`;
   if (st.job) setChip('work', '만드는 중'); else if (st.connected) setChip('on', '연결됨'); else setChip('', '연결 전');
+  $('creditwait').classList.toggle('hide', !st.credit_wait);
   $('jobbar').classList.toggle('hide', !st.job);
   $('jobmsg').classList.toggle('hide', !st.job);
   if (st.job) { $('jobfill').style.width = `${st.job.pct || 0}%`; $('jobmsg').textContent = `${st.job.msg || ''} (${st.job.pct || 0}%)`; }
+  // 아이비 그래머: 영문법 자료실을 따로 올리는 중이면 한 줄로 보여요 (1.10.1)
+  const gr = st.grammar || {};
+  const grOn = !!gr.phase && !['done'].includes(gr.phase);
+  $('grmsg').classList.toggle('hide', !grOn);
+  if (grOn) $('grmsg').textContent = `영문법 자료실: ${gr.msg || ''}`;
+  const grk = st.grammar_keys || {};
+  const grkOn = !!grk.phase && grk.phase !== 'done';
+  $('grkmsg').classList.toggle('hide', !grkOn);
+  if (grkOn) $('grkmsg').textContent = `영문법 정답 만들기: ${grk.msg || ''}`;
   marks(st);
   const box = $('log');
   const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;

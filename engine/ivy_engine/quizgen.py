@@ -371,6 +371,8 @@ def review(client, model, text, items, log=None):
     try:
         msg, block = _errors(lambda: claude.call_tool(client, model=model, system=REVIEW_SYSTEM, user=user, tool=REVIEW_TOOL, max_tokens=8000, log=log))
     except ScriptError as e:
+        if claude.is_credit_error(e):
+            raise  # 크레딧이 없으면 검사를 건너뛰지 않고 작업째 기다렸다가 처음부터 다시 만들어요
         if log:
             log(f'  · 문제 검사를 하지 못했어요: {e}', 'warn')
         return None
@@ -448,6 +450,8 @@ def generate(task, settings, academy='', on_progress=None, log=None):
         try:
             more = _make(client, model, user2, more_want, log)
         except ScriptError as e:
+            if claude.is_credit_error(e):
+                raise  # 크레딧이 없으면 모자란 채로 내보내지 않고 작업째 기다렸다가 처음부터 다시 만들어요
             more = []
             if log:
                 log(f'  · 더 만들지 못했어요: {e}', 'warn')

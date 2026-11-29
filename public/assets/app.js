@@ -1,6 +1,8 @@
 import { html, render, useState, useEffect, api, Icon, Btn, Field, Toasts, ConfirmHost, toastErr, ChalkLine, hasHangul, hanToEng, useCapsLock, KeyWarn, RecoveryCard } from './ui.js';
 import { TeacherApp } from './teacher.js';
 import { StudentApp } from './student.js';
+// 화면 파일을 모두 받아 여기까지 왔어요 (index.html 의 CDN 확인이 보고 있어요, worker.js)
+if (typeof window !== 'undefined') window.__ivyBoot = 1;
 
 function Mark({ info, cls = 'auth-logo' }) {
   return html`<div class=${cls}>${info && info.logo_url ? html`<img src=${info.logo_url} alt="" />` : html`<${Icon} name="penLine" size="lg" />`}</div>`;
@@ -202,7 +204,7 @@ function Setup({ info, onDone }) {
   }
   return html`<${AuthShell} info=${info}><form class="auth-card" onSubmit=${submit}>
     <h1>처음 설정</h1>
-    <div class="sub">학원 이름과 선생님(관리자) 계정을 정해요. 이 화면은 처음 한 번만 나와요.</div>
+    <div class="sub">학원 이름과 원장님 계정을 정해요. 이 화면은 처음 한 번만 나와요. 다른 선생님 계정은 나중에 설정에서 더해요.</div>
     <div class="stack">
       ${info.needs_code && html`<${Field} label="처음 설정 코드" hint="Cloudflare 에 SETUP_CODE 로 넣은 값이에요"><input value=${f.setup_code} onInput=${set('setup_code')} autocapitalize="off" spellcheck="false" required /></${Field}>`}
       <${Field} label="학원 이름"><input value=${f.academy_name} onInput=${set('academy_name')} placeholder="예: 한빛영어학원" required /></${Field}>
@@ -217,6 +219,18 @@ function Setup({ info, onDone }) {
   </form></${AuthShell}>`;
 }
 
+// 휴대폰 홈 화면: 아이폰은 아이콘 아래 이름과 아이콘을 이 머리글에서 읽어요 (원장님이 설정에서 바꾸면 따라가요)
+function appMeta(i) {
+  const set = (sel, attr, v) => {
+    const el = document.querySelector(sel);
+    if (el && v) el.setAttribute(attr, v);
+  };
+  const q = i.app_icon ? `?v=${encodeURIComponent(i.app_icon)}` : '';
+  set('meta[name="apple-mobile-web-app-title"]', 'content', i.app_label);
+  set('link[rel="apple-touch-icon"]', 'href', `/media/app-icon/apple-touch-icon.png${q}`);
+  set('link[rel="icon"]', 'href', `/media/app-icon/icon-192.png${q}`);
+}
+
 function Root() {
   const [info, setInfo] = useState(null);
   const [me, setMe] = useState(undefined);
@@ -227,6 +241,10 @@ function Root() {
       setInfo(i);
       setMe(m.user);
       document.title = i.app_name;
+      appMeta(i);
+      // 시작 화면(남색)이 끝나면 위쪽 상태 줄 색을 강의실 칠판색으로 돌려요
+      const tc = document.querySelector('meta[name="theme-color"]');
+      if (tc) tc.setAttribute('content', '#1e3a2f');
       setErr(null);
     } catch (e) {
       setErr(e);
@@ -252,7 +270,7 @@ function Root() {
     body = html`<${AuthShell} info=${info}><div class="auth-card"><h1>연결할 수 없어요</h1>
       <div class="sub">${err.message}</div><${Btn} kind="primary" block onClick=${load}>다시 시도</${Btn}></div></${AuthShell}>`;
   } else if (!info || me === undefined) {
-    body = html`<div class="auth chalkboard"><div class="boot-msg">불러오는 중…</div></div>`;
+    body = html`<div id="boot"><div class="bs"><img src="/media/logo" alt="" onError=${(e) => e.target.remove()} /><i></i></div></div>`;   // 시작 화면과 같은 모양 (index.html)
   } else if (!info.has_admin) {
     body = html`<${Setup} info=${info} onDone=${load} />`;
   } else if (!me) {

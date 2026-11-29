@@ -533,10 +533,11 @@ def _eerr(r):
             st, msg = '', str(d)
     except ValueError:
         st, msg = '', r.text[:300]
+    # 글자 수를 다 쓴 경우도 401 로 와요. 열쇠 문제보다 먼저 살펴요 (11/13: "API 키가 맞지 않아요"로 잘못 알려 주던 것)
+    if st == 'quota_exceeded' or r.status_code == 402 or 'quota' in msg.lower() or 'credits remaining' in msg.lower():
+        return 'ElevenLabs 글자 수를 다 썼어요. ElevenLabs 요금제를 올리거나 다음 달 충전일까지 기다린 뒤 다시 만들기를 눌러 주세요. 대본은 그대로 있어요.'
     if r.status_code == 401 or st in ('invalid_api_key', 'missing_permissions'):
         return f'API 키가 맞지 않거나 권한이 없어요 ({msg[:160]})'
-    if st == 'quota_exceeded' or r.status_code == 402:
-        return 'ElevenLabs 크레딧(글자 수)이 모자라요. 요금제를 확인해 주세요.'
     if st in ('voice_not_found',) or r.status_code == 404:
         return '목소리를 찾지 못했어요. 설정에서 목소리를 다시 골라 주세요.'
     return f'{r.status_code} {msg[:300]}'
@@ -618,6 +619,11 @@ def synth_info(text, s):
     speed = float(s.get('speed') or 1.0)
     tmp = folder / f'{out.stem}.part'
     al = None
+    # 읽을 글자가 없는 덩어리([pause] 같은 감정 표시나 기호만): 목소리 회사에 보내면 '빈 글' 오류가 나서 짧은 쉼으로 둬요
+    # (1.12.5, 11/24 올림포스 8강: ElevenLabs 400 'Input at position 0 has empty text')
+    if not re.search(r'[0-9A-Za-z\uac00-\ud7a3]', strip_tags(t)):
+        _silence('', out, speed)
+        return out, None
     try:
         if p == 'test':
             _silence(t, out, speed)

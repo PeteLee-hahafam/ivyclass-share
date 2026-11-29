@@ -301,3 +301,15 @@
 @media (max-width: 560px) {
   .rp-logo { height: 46px; width: 46px; }
 }
+
+/* 지난 결과와 견주기 (재원생이 다시 본 경우) */
+.rp-gt { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rp-gt th { text-align: left; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--line-2); }
+.rp-gt td { padding: 5px 8px; border-bottom: 1px solid var(--line-2); }
+.rp-gt td.lv { font-weight: 700; }
+.rp-gt tr.now td { background: var(--band); }
+.rp-gline { margin: 8px 0 0; font-size: 13px; }
+.rp.print .rp-gt { font-size: 9.5pt; } .rp.print .rp-gt th { font-size: 8.5pt; } .rp.print .rp-gline { font-size: 9.5pt; }
+.rp-gsvg { display: block; width: 100%; max-width: 640px; height: auto; margin: 14px auto 4px; }
+.rp-gnote { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.rp.print .rp-gnote { font-size: 8.5pt; }

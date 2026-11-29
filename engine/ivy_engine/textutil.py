@@ -194,14 +194,39 @@ def resolve_range(text, needle, occ=1):
     return good[k], good[k] + len(n)
 
 
+# 대명사에 붙은 동사·조동사 축약 (I’m, he’s, they’re, we’ve, I’ll, she’d). 주어와 동사를 따로 표시해야 해서 여기서는 낱말이 둘로 갈라져요.
+# can’t, don’t 같은 부정 축약과 Tom’s 같은 소유격은 한 낱말 그대로예요.
+_CLITIC = re.compile(r"\b(i|you|he|she|it|we|they|that|there|here|who|what|where|how)([’'](?:m|re|ve|ll|d|s))(?![A-Za-z0-9’'-])", re.I)
+
+
+def clitic_cuts(text):
+    """축약형에서 대명사와 동사가 갈라지는 자리(아포스트로피 위치)들"""
+    return {m.start(2) for m in _CLITIC.finditer(text or '')}
+
+
 def snap_words(text, rng):
-    """단어 중간에서 끝나는 표시는 단어 끝까지 넓혀요 (instance → instances)."""
+    """단어 중간에서 끝나는 표시는 단어 끝까지 넓혀요 (instance → instances).
+    I’m 처럼 대명사에 동사가 붙은 축약형은 대명사와 ’m 사이를 낱말 경계로 봐요 (I 는 주어, ’m 은 동사)."""
     a, b = rng
-    while a > 0 and re.match(r"[A-Za-z0-9'’-]", text[a - 1]) and re.match(r"[A-Za-z0-9'’-]", text[a]):
+    cuts = clitic_cuts(text)
+    while a > 0 and a not in cuts and re.match(r"[A-Za-z0-9'’-]", text[a - 1]) and re.match(r"[A-Za-z0-9'’-]", text[a]):
         a -= 1
-    while b < len(text) and re.match(r"[A-Za-z0-9'’-]", text[b]) and b > 0 and re.match(r"[A-Za-z0-9'’-]", text[b - 1]):
+    while b < len(text) and b not in cuts and re.match(r"[A-Za-z0-9'’-]", text[b]) and b > 0 and re.match(r"[A-Za-z0-9'’-]", text[b - 1]):
         b += 1
     return a, b
+
+
+def occ_of(text, needle, start):
+    """resolve_range 가 start 자리를 고르게 하려면 occ 가 몇이어야 하는지. 못 맞추면 None."""
+    for k in range(1, 30):
+        r = resolve_range(text, needle, k)
+        if not r:
+            return None
+        if r[0] == start:
+            return k
+        if k > 1 and r == resolve_range(text, needle, k - 1):
+            return None
+    return None
 
 
 def fuzzy_fix(text, needle, min_ratio=0.8):

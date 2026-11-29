@@ -1,7 +1,7 @@
 // 선생님 레벨테스트 화면: 반 → 레벨테스트
 //   #/classes/lt        시험 링크 보내기, 결과 목록, 교재 목록
 //   #/classes/lt/:번호  한 학생 결과: 영역별 레벨과 문항 기록, 라이팅 채점, 교재 고르기, 선생님 의견, 리포트 PDF
-import { html, useState, useEffect, useRef, api, Icon, Btn, Field, Seg, Switch, Empty, Skel, Modal, toast, toastErr, confirmBox, fmtDate, ago, go, copyText, emit } from '../ui.js';
+import { html, useState, useEffect, useRef, api, Icon, Btn, Field, Seg, Switch, Empty, Skel, Modal, toast, toastErr, confirmBox, fmtDate, ago, go, copyText, emit, CREDIT_WAIT_MSG } from '../ui.js';
 
 const CSS = ['/assets/lt/report.css', '/assets/lt/admin.css'];
 function useCss() {
@@ -385,7 +385,7 @@ function WritePanel({ w, scoring, put, rescore }) {
   let box = null;
   if (w.tier !== 'A') {
     if (need && task && task.status === 'failed') box = html`<div class="lt-ai bad"><span>AI 채점이 끝나지 못했어요. ${task.error}</span><${Btn} size="sm" icon="refresh" onClick=${rescore}>다시 채점</${Btn}></div>`;
-    else if (need) box = html`<div class="lt-ai"><span>${task && task.status === 'running' ? '학원 PC 제작 엔진에서 Claude가 채점하고 있어요.' : '학원 PC 제작 엔진이 켜지면 Claude가 채점해요. 기다리지 않고 아래에서 직접 점수를 골라도 돼요.'}</span></div>`;
+    else if (need) box = html`<div class="lt-ai"><span>${task && task.status === 'running' ? '학원 PC 제작 엔진에서 Claude가 채점하고 있어요.' : task && task.msg === CREDIT_WAIT_MSG ? 'Claude API 크레딧이 없어서 채점을 멈춰 두었어요. 충전하면 저절로 채점해요. 기다리지 않고 아래에서 직접 점수를 골라도 돼요.' : '학원 PC 제작 엔진이 켜지면 Claude가 채점해요. 기다리지 않고 아래에서 직접 점수를 골라도 돼요.'}</span></div>`;
     else box = html`<div class="lt-ai"><span>${by ? html`<b>${by}</b>${w.model ? ` (${w.model})` : ''}. ` : ''}점수를 누르면 바로 바뀌고, 리포트에도 들어가요.</span><${Btn} kind="ghost" size="sm" icon="refresh" onClick=${rescore}>AI로 다시 채점</${Btn}></div>`;
   }
   return html`<div class="lt-write">

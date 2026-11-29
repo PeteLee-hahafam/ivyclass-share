@@ -743,6 +743,9 @@ function ltListenLimit(level) { return level <= 6 ? 15 : level <= 9 ? 20 : 25; }
 function ltVocabLimit(band) { return LT_VBANDS[band - 1].time; }
 
 /* 학원 교재 목록 (예시예요. 선생님이 레벨테스트 화면의 교재 목록에서 학원 교재로 바꿔 넣어요) */
+// 학원 교재 기본 목록 (11/28: 어휘, 문법, 듣기는 학원이 만든 교재로. 리딩, 라이팅은 학원 교재가 나오기 전까지 일반 이름)
+// 레벨테스트 설정에서 학원이 고쳐 쓸 수 있어요. 학생 레벨과 교재(api_plan.js)도 같은 목록을 써요.
+// from, to: 그 교재를 권하는 학년 수준 (1 초1 ~ 12 고3). 아이비 그래머마스터는 학년이 아니라 주제로 나눈 책이라 처음 배우는 수준으로 잡았어요
 const LT_BOOKS_DEFAULT = [
   { skill: 'read', name: '리딩 입문 (파닉스, 사이트워드)', from: 1, to: 2, note: '그림책 읽기' },
   { skill: 'read', name: '초등 리딩 1', from: 3, to: 4, note: '' },
@@ -750,18 +753,23 @@ const LT_BOOKS_DEFAULT = [
   { skill: 'read', name: '중등 리딩 1', from: 7, to: 8, note: '설명문, 이야기' },
   { skill: 'read', name: '중등 리딩 2', from: 9, to: 10, note: '' },
   { skill: 'read', name: '고등 모의고사 독해', from: 11, to: 12, note: '유형별' },
-  { skill: 'voc', name: '초등 필수 어휘', from: 1, to: 6, note: '' },
-  { skill: 'voc', name: '중등 필수 어휘', from: 7, to: 9, note: '' },
-  { skill: 'voc', name: '수능 어휘', from: 10, to: 12, note: '' },
-  { skill: 'gram', name: '초등 문법 1', from: 1, to: 4, note: '' },
-  { skill: 'gram', name: '초등 문법 2', from: 5, to: 6, note: '' },
-  { skill: 'gram', name: '중등 문법 1', from: 7, to: 7, note: 'to부정사, 동명사' },
-  { skill: 'gram', name: '중등 문법 2', from: 8, to: 8, note: '현재완료, 수동태, 관계사' },
-  { skill: 'gram', name: '중등 문법 3', from: 9, to: 9, note: '' },
-  { skill: 'gram', name: '고등 어법', from: 10, to: 12, note: '수능 어법' },
-  { skill: 'listen', name: '초등 듣기', from: 1, to: 6, note: '' },
-  { skill: 'listen', name: '중등 듣기평가 대비', from: 7, to: 9, note: '' },
-  { skill: 'listen', name: '수능 듣기', from: 10, to: 12, note: '' },
+  { skill: 'voc', name: '아이비 보카마스터 2.0 STARTER 1', from: 1, to: 3, note: '' },
+  { skill: 'voc', name: '아이비 보카마스터 2.0 STARTER 2', from: 4, to: 5, note: '' },
+  { skill: 'voc', name: '아이비 보카마스터 2.0 BASIC 1', from: 6, to: 6, note: '' },
+  { skill: 'voc', name: '아이비 보카마스터 2.0 BASIC 2', from: 7, to: 7, note: '' },
+  { skill: 'voc', name: '아이비 보카마스터 2.0 ADVANCED 1', from: 8, to: 8, note: '' },
+  { skill: 'voc', name: '아이비 보카마스터 2.0 ADVANCED 2', from: 9, to: 9, note: '' },
+  { skill: 'voc', name: '아이비 보카마스터 2.0 VETERAN 1', from: 10, to: 10, note: '어원' },
+  { skill: 'voc', name: '아이비 보카마스터 2.0 VETERAN 2', from: 11, to: 11, note: '' },
+  { skill: 'voc', name: '아이비 보카마스터 2.0 MASTER', from: 12, to: 12, note: '' },
+  { skill: 'gram', name: '초등 문법 입문', from: 1, to: 4, note: '' },
+  { skill: 'gram', name: '아이비 그래머마스터 1권 (단어와 문장)', from: 5, to: 7, note: '품사, 문장의 형식' },
+  { skill: 'gram', name: '아이비 그래머마스터 2권 (동사와 준동사)', from: 8, to: 8, note: '시제, 조동사, 수동태, 준동사' },
+  { skill: 'gram', name: '아이비 그래머마스터 3권 (절과 특수 구문)', from: 9, to: 10, note: '관계사, 접속사, 가정법' },
+  { skill: 'gram', name: '고등 어법', from: 11, to: 12, note: '수능 어법' },
+  { skill: 'listen', name: '아이비 리스닝 초등 듣기평가', from: 1, to: 6, note: '' },
+  { skill: 'listen', name: '아이비 리스닝 중등 듣기평가', from: 7, to: 9, note: '시도교육청 듣기평가' },
+  { skill: 'listen', name: '아이비 리스닝 고등 모의고사 듣기', from: 10, to: 12, note: '' },
   { skill: 'write', name: '문장 쓰기 첫걸음', from: 1, to: 4, note: '낱말→문장' },
   { skill: 'write', name: '초등 영작 (문장→문단)', from: 5, to: 6, note: '' },
   { skill: 'write', name: '중등 영작, 서술형', from: 7, to: 9, note: '조건 영작' },
@@ -1339,6 +1347,20 @@ function ltRubricBars(m) {
   return `<div class="rp-rub">${LT_RUBRIC.map((k) => `<div class="rp-rb"><span>${k.name}</span><i>${[1, 2, 3, 4, 5].map((n) => `<b class="${n <= (m.rub[k.key] || 0) ? 'on' : ''}"></b>`).join('')}</i><em class="num">${m.rub[k.key] || '-'}</em></div>`).join('')}</div>`;
 }
 
+// 종합 레벨이 응시 때마다 어떻게 달라졌는지 보여 주는 꺾은선 (응시일 2~4개)
+function ltGrowthSVG(rows, G) {
+  const pts = rows.filter((r) => r.overall != null);
+  if (pts.length < 2) return '';
+  const W = 640, H = 230, L = 44, R = 20, T = 16, B = 40;
+  const x = (i) => L + (pts.length === 1 ? 0 : (i * (W - L - R)) / (pts.length - 1));
+  const y = (v) => T + ((12 - Math.max(0, Math.min(12, v))) * (H - T - B)) / 12;
+  const grid = [1, 3, 6, 9, 12].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#E3E5EA" stroke-width="1"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6B7280">${LT_LEVELS[v].short}</text>`).join('');
+  const gline = G >= 1 && G <= 12 ? `<line x1="${L}" x2="${W - R}" y1="${y(G)}" y2="${y(G)}" stroke="#9AA0AC" stroke-width="1.2" stroke-dasharray="5 4"/>` : '';
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.overall).toFixed(1)}`).join(' ');
+  const dots = pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.overall).toFixed(1)}" r="${p.now ? 6 : 4.5}" fill="${p.now ? '#1e7f5c' : '#fff'}" stroke="#1e7f5c" stroke-width="2"/><text x="${x(i).toFixed(1)}" y="${(y(p.overall) - 11).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#1F2430">${ltLvShort(p.overall)}</text><text x="${x(i).toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="11" fill="#6B7280">${p.date.slice(2).replace(/-/g, '.')}</text>`).join('');
+  return `<svg class="rp-gsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="종합 레벨 변화">${grid}${gline}<path d="${path}" fill="none" stroke="#1e7f5c" stroke-width="2.5"/>${dots}</svg>`;
+}
+
 function ltReport2HTML(a, o) {
   const st = a.student;
   const ov = a.overall || { level: 0, cefr: '-' };
@@ -1384,6 +1406,25 @@ function ltReport2HTML(a, o) {
     </dl>
     <p class="rp-speed">문항마다 제한 시간이 있어요. ${ts.over ? `시간 안에 못 푼 문항이 ${ts.over}개 있었어요.` : '모든 문항을 시간 안에 풀었어요.'} ${a.mods.read && a.mods.read.speed ? ltEsc(ltSpeedText(a.mods.read)) : ''}</p>
   </section>`;
+
+  // 지난 결과와 견주기: 재원생이 로그인해서 다시 본 경우 (같은 학생의 앞선 결과가 있을 때만). 가장 가까운 세 번과 이번을 한 표로
+  const hist = (o.history || []).filter((h) => h && h.date).slice(-3);
+  let growth = '';
+  if (hist.length) {
+    const lvTx = (v) => (v == null ? '-' : ltLvShort(v));
+    const rows = [...hist, { date: a.date, overall: a.overall ? a.overall.level : null, mods: Object.fromEntries(mods.map((k) => [k, a.mods[k].level])), now: true }];
+    const first = hist[0];
+    const d = a.overall && first.overall != null ? a.overall.level - first.overall : null;
+    const line = d == null ? '' : d > 0 ? `${ltDate(first.date)} 결과보다 종합 레벨이 ${LT_NUM[d] || d} 단계 올랐어요.` : d === 0 ? `${ltDate(first.date)} 결과와 종합 레벨이 같아요. 영역별로 달라진 곳을 살펴봐 주세요.` : `${ltDate(first.date)} 결과보다 종합 레벨이 ${LT_NUM[-d] || -d} 단계 낮게 나왔어요. 짧은 시험이라 그날 컨디션에 따라 달라질 수 있어요.`;
+    growth = `<section class="rp-sec rp-growth">
+    <h3>지난 결과와 견주기</h3>
+    <table class="rp-gt"><thead><tr><th>응시일</th><th>종합</th>${mods.map((k) => `<th>${LT_MODNAME[k]}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r) => `<tr${r.now ? ' class="now"' : ''}><td>${ltDate(r.date)}${r.now ? ' (이번)' : ''}</td><td class="lv">${lvTx(r.overall)}</td>${mods.map((k) => `<td class="lv">${lvTx(r.mods ? r.mods[k] : null)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    ${line ? `<p class="rp-gline">${line}</p>` : ''}
+    ${ltGrowthSVG(rows, a.G)}
+    <p class="rp-gnote">세로는 학년 수준 (초1 = 1, 고3 = 12) 이에요. 점선은 지금 학년이에요. 짧은 시험이라 한 단계쯤은 그날 컨디션에 따라 달라질 수 있어요.</p>
+  </section>`;
+  }
 
   const parts = [];
   if (a.mods.read) {
@@ -1443,15 +1484,17 @@ function ltReport2HTML(a, o) {
     ${o.phone ? `<p>궁금하신 점은 <b>${ltEsc(o.academy)}(${ltEsc(o.phone)})</b>로 연락 주세요.</p>` : ''}
   </footer>`;
 
-  if (!o.print) return `<article class="rp v2">${band}${ladder}${facts}${parts.join('')}${books}${note}${table}${foot}</article>`;
+  if (!o.print) return `<article class="rp v2">${band}${ladder}${growth}${facts}${parts.join('')}${books}${note}${table}${foot}</article>`;
   const mini = () => `<div class="rp-mini"><span class="rp-mini-l">${o.logo ? `<img src="${o.logo}" alt="">` : ''}${ltEsc(o.academy)} 영어 레벨테스트</span><span>${ltEsc(st.name)}, ${ltDate(a.date)}</span></div>`;
   // 워터마크: A4 정중앙, 한 변이 A4 세로의 절반(148.5mm)인 정사각형, 기울이지 않고 흐리게
   const wm = o.watermark || o.logo;
   const water = wm ? `<div class="rp-water" aria-hidden="true"><img src="${wm}" alt=""></div>` : '';
+  const NP = growth ? 4 : 3;   // 지난 결과가 있으면 '지난 결과와 견주기' 한 장을 더해요 (앞 세 장은 그대로)
   return `<article class="rp v2 print">
-    <div class="rp-sheet s1">${band}<div class="rp-body">${ladder}${facts}${note}</div><div class="rp-pno">1 / 3</div>${water}</div>
-    <div class="rp-sheet s2">${mini()}<div class="rp-body">${parts.join('')}</div><div class="rp-pno">2 / 3</div>${water}</div>
-    <div class="rp-sheet s3">${mini()}<div class="rp-body">${books}${table}${foot}</div><div class="rp-pno">3 / 3</div>${water}</div>
+    <div class="rp-sheet s1">${band}<div class="rp-body">${ladder}${facts}${note}</div><div class="rp-pno">1 / ${NP}</div>${water}</div>
+    <div class="rp-sheet s2">${mini()}<div class="rp-body">${parts.join('')}</div><div class="rp-pno">2 / ${NP}</div>${water}</div>
+    <div class="rp-sheet s3">${mini()}<div class="rp-body">${books}${table}${foot}</div><div class="rp-pno">3 / ${NP}</div>${water}</div>
+    ${growth ? `<div class="rp-sheet s4">${mini()}<div class="rp-body">${growth}</div><div class="rp-pno">4 / 4</div>${water}</div>` : ''}
   </article>`;
 }
 
@@ -1483,6 +1526,7 @@ export {
   ltAnalyzeWrite,
   ltAnalyzeAll,
   ltOverall,
+  ltPickBook,
   ltWriteTier,
   ltStartLevel,
   ltClamp,

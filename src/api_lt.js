@@ -257,6 +257,12 @@ async function detailOut(env, row) {
   if (!state.done) return { ...out, done: false };
   const a = analyze(row, state, books);
   const logo = logoUrl(s);
+  // 같은 학생(계정과 이은 결과)이 앞서 마친 결과: 리포트의 '지난 결과와 견주기' 와 카톡 문구에 써요
+  let history = [];
+  if (row.user_id && row.finished_at) {
+    const { results } = await env.DB.prepare('SELECT summary, finished_at FROM lt_sessions WHERE user_id = ? AND id != ? AND finished_at IS NOT NULL AND finished_at < ? ORDER BY finished_at DESC LIMIT 3').bind(row.user_id, row.id, row.finished_at).all();
+    history = (results || []).map((r) => { const sm = safeParse(r.summary, null); return sm ? { date: new Date((r.finished_at + 9 * 3600) * 1000).toISOString().slice(0, 10), overall: sm.overall ? sm.overall.level : null, mods: sm.mods || {} } : null; }).filter(Boolean).reverse();
+  }
   const task = await env.DB.prepare("SELECT id, status, error, progress_msg, updated_at FROM tasks WHERE kind = 'ltwrite' AND payload = ? ORDER BY id DESC LIMIT 1").bind(taskKey(row.id)).first();
   const w = state.res && state.res.write;
   return {
@@ -267,8 +273,9 @@ async function detailOut(env, row) {
     scoring: w && w.tier !== 'A' ? { need: needsAiScoring(state), task: task ? { status: task.status, error: task.error || '', msg: task.progress_msg || '' } : null } : null,
     book_choice: (state.bookOv && typeof state.bookOv === 'object' && state.bookOv) || {},
     books: books.filter((b) => a.order.includes(b.skill)),
-    html: ltReport2HTML(a, { academy: s.academy_name, phone: s.academy_phone, logo, watermark: logo, print: true, comment: row.comment || null }),
-    msg: messageText(a, s.academy_name, s.academy_phone),
+    html: ltReport2HTML(a, { academy: s.academy_name, phone: s.academy_phone, logo, watermark: logo, print: true, comment: row.comment || null, history }),
+    msg: messageText(a, s.academy_name, s.academy_phone, history),
+    history,
     file_name: `${row.name}_영어레벨테스트_${state.date}`,
   };
 }
