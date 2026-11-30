@@ -271,10 +271,18 @@ const parseWork = (t) => {
   }
   return out.filter((x) => x[2].length);
 };
+// 자료실 없이 교재만 쓸 때 (11/30): 개념 이름은 다른 학원에서 받은 교재 글 꾸러미의 이름표(label)를 써요
+const LABELS = new Map();
+const BOOK_M = { cat: null, cards: [], byConcept: new Map(), pure: () => true, C: { get: (id) => (LABELS.has(id) ? { id, label: LABELS.get(id) } : undefined) } };
 const setBookRows = (rows) => {
   OVR.note.clear();
   OVR.work.clear();
+  LABELS.clear();
   for (const [kind, key, body] of rows || []) {
+    if (kind === 'label') {
+      if (body) LABELS.set(key, body);
+      continue;
+    }
     const v = kind === 'work' ? parseWork(body) : parseNote(body);
     if (OVR[kind] && v.length) OVR[kind].set(key, v);
   }
@@ -551,7 +559,8 @@ export function GrammarAdmin({ parts }) {
         ${has && html`<${GrMenu} info=${info} onSetup=${() => setSetup(true)} />`}
       </div></div>
     <${SyncBar} info=${info} />
-    ${!has ? html`<${Setup} info=${info} onDone=${g.reloadInfo} />`
+    ${!has && sub === 'book' ? html`<${BookPage} g=${g} />`
+      : !has ? html`<${BookOnlyCard} info=${info} /><${Setup} info=${info} onDone=${g.reloadInfo} />`
       : !M ? html`<div class="gr-loading"><span class="dot pulse"></span><div><b>문법 자료를 받는 중이에요</b><div class="muted" style="font-size:13px">문항 3만여 개를 한 번에 받아요. 이 기기에서 처음 열 때만 몇 초 걸리고, 다음부터는 바로 떠요.</div></div></div>
         <div class="gr-layout"><div><${Skel} h=${520} /></div><div><${Skel} h=${40} w="50%" /><${Skel} h=${420} /></div></div>`
       : sub === 'sets' ? html`<${SetsPage} g=${g} />`
@@ -586,6 +595,18 @@ function SyncBar({ info }) {
     <span>${s.msg}${!fresh ? `. 학원 PC 소식이 ${ago(s.at)} 끊겼어요. 엔진이 켜지면 이어서 올려요.` : ''}</span>
     ${s.phase === 'images' && html`<div class="gr-sync-bar"><${Bar} value=${pct} thin /></div><b class="num">${pct}%</b>`}
   </div>`;
+}
+
+// 영문법 자료실이 아직 없어도 교재(개념책, 문제집 인쇄, 강의 만들기)는 쓸 수 있어요 (11/30 다른 학원 원장님들)
+function BookOnlyCard({ info }) {
+  const n = LESSONS.length;
+  return html`<section class="panel gr-setup"><div class="gr-setup-in">
+    <div class="gr-setup-ic"><${Icon} name="book" size="lg" /></div>
+    <h2>교재만 먼저 쓸 수 있어요</h2>
+    <p>문법 교재 3권(${n}강)의 개념책과 문제집 인쇄, 문법 강의 만들기는 문제 자료실이 없어도 돼요. 아래 자료실은 숙제로 낼 문제를 고를 때만 필요해요.</p>
+    <p><a class="btn primary" href="#/grammar/book"><${Icon} name="book" />교재 열기</a></p>
+    ${info.owner && !LABELS.size && html`<p class="faint">개념 이름이 번호로 보이면 설정 → 기록 백업의 '자료 나눠 받기'에서 아이비 그래머 교재 글 파일을 넣어 주세요.</p>`}
+  </div></section>`;
 }
 
 function Setup({ info, onDone }) {
@@ -1032,7 +1053,7 @@ function GrMenu({ info, onSetup }) {
 }
 
 function lessonPreset(g, l) {
-  const { M } = g;
+  const M = g.M || BOOK_M;
   const blocks = l.cs.map((id) => {
     const c = M.C.get(id);
     if (!c) return '';
@@ -1055,7 +1076,7 @@ function lessonPreset(g, l) {
 // 개념책과 문제집 인쇄 (11/11): 권마다 개념책(강의 필기 자료)과 문제집(유형별 문제, 맨 뒤에 정답)을 따로 뽑아요.
 // 준비된 강만 들어가요. 새 창에 인쇄용 글을 만들어 띄워요
 function printVolume(g, vol, kind) {
-  const { M } = g;
+  const M = g.M || BOOK_M;
   const b = BOOK.find((x) => x.vol === vol);
   const esc = (t) => String(t).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
   const rows = LESSONS.filter((l) => l.vol === vol);
@@ -1106,7 +1127,9 @@ function printVolume(g, vol, kind) {
 }
 
 function BookPage({ g }) {
-  const { M, cur } = g;
+  const { cur } = g;
+  const M = g.M || BOOK_M;
+  const lib = !!g.M; // 자료실이 올라와 있을 때만 문제 수와 개념 화면 이음이 있어요
   const [editW, setEditW] = useState(null);
   const [lecs, setLecs] = useState(null);
   const [vol, setVol] = useState(1);
@@ -1116,7 +1139,7 @@ function BookPage({ g }) {
   const used = new Map();
   // 다른 강에서 빌려 온 개념(1권 접속사)은 세지 않아요
   for (const l of LESSONS) if (!l.borrowed) for (const id of l.cs) used.set(id, (used.get(id) || 0) + 1);
-  const missing = M.cat.concepts.filter((c) => !used.has(c.id)).map((c) => c.label);
+  const missing = (M.cat ? M.cat.concepts : []).filter((c) => !used.has(c.id)).map((c) => c.label);
   const twice = [...used].filter((x) => x[1] > 1).map((x) => (M.C.get(x[0]) || {}).label || x[0]);
   const qn = (l) => {
     const s = new Set();
@@ -1151,8 +1174,8 @@ function BookPage({ g }) {
         const notes = LESSON_TEXT[l.id] ? l.cs.length : l.cs.filter((id) => noteOf(id)).length;
         return html`<div class="gr-brow">
           <div class="gr-bn num">${l.n}강</div>
-          <div class="gr-bt"><a class="gr-btl" href=${`#/grammar/l/${l.id}`}><b>${l.title}</b></a><div class="gr-chips">${l.cs.map((id) => M.C.get(id)).filter(Boolean).map((c) => html`<a class="gr-chip" href=${`#/grammar/c/${c.id}`}>${c.label}</a>`)}</div></div>
-          <div class="gr-bs"><span class=${`chip ${notes === l.cs.length ? 'ivy' : notes ? 'amber' : ''}`}>개념 정리 ${notes}/${l.cs.length}</span><span class=${`chip ${workOf(l.id) ? 'ivy' : ''}`}>문제집 ${workOf(l.id) ? `${workOf(l.id).reduce((t, x) => t + x[2].length, 0)}문제` : '준비 전'}</span><span class="chip" title="자료실 문제 (숙제로 낼 때 써요)">자료실 ${qn(l).toLocaleString()}</span></div>
+          <div class="gr-bt">${lib ? html`<a class="gr-btl" href=${`#/grammar/l/${l.id}`}><b>${l.title}</b></a>` : html`<span class="gr-btl"><b>${l.title}</b></span>`}<div class="gr-chips">${l.cs.map((id) => M.C.get(id)).filter(Boolean).map((c) => (lib ? html`<a class="gr-chip" href=${`#/grammar/c/${c.id}`}>${c.label}</a>` : html`<span class="gr-chip">${c.label}</span>`))}</div></div>
+          <div class="gr-bs"><span class=${`chip ${notes === l.cs.length ? 'ivy' : notes ? 'amber' : ''}`}>개념 정리 ${notes}/${l.cs.length}</span><span class=${`chip ${workOf(l.id) ? 'ivy' : ''}`}>문제집 ${workOf(l.id) ? `${workOf(l.id).reduce((t, x) => t + x[2].length, 0)}문제` : '준비 전'}</span>${lib && html`<span class="chip" title="자료실 문제 (숙제로 낼 때 써요)">자료실 ${qn(l).toLocaleString()}</span>`}</div>
           <div class="gr-bl"><${Btn} size="sm" kind="ghost" icon="pencil" onClick=${() => setEditW(l)} title="이 강의 문제집 문제를 고치거나 새로 써요">문제집 ${workOf(l.id) ? '고치기' : '쓰기'}</${Btn}></div>
           <div class="gr-bl">${ls.length ? ls.slice(0, 2).map((x) => html`<a class="btn secondary sm" href=${`#/lecture/${x.id}`}><${Icon} name="play" />${x.status === 'done' ? '강의 보기' : '만드는 중'}</a>`) : html`<${Btn} size="sm" kind="ghost" icon="sparkles" onClick=${() => make(l)}>강의 만들기</${Btn}>`}</div>
         </div>`;

@@ -35,5 +35,17 @@ export async function handleSharePack(request, env, path) {
     }
     return json({ docs });
   }
+
+  // 아이비 그래머 교재 글: 원장님이 사이트에서 고친 개념 정리(note)와 문제집(work), 그리고 개념 이름표(label).
+  // 교재 원문은 프로그램에 들어 있어서 받는 학원도 이미 있어요. 고친 글과 이름표만 나눠요. 문제 자료실(문항, 그림)은 넣지 않아요
+  if (path === '/api/admin/share-pack/gr-book') {
+    const { results } = await env.DB.prepare("SELECT kind, key, body FROM gr_book WHERE kind IN ('note','work','label') ORDER BY kind, key").all();
+    const rows = results.map((r) => [r.kind, r.key, r.body]);
+    const seen = new Set(rows.filter((r) => r[0] === 'label').map((r) => r[1]));
+    const c = await env.DB.prepare("SELECT value FROM settings WHERE key = 'gr_clabel'").first();
+    const all = c ? safeParse(c.value, {}) || {} : {};
+    for (const [id, v] of Object.entries(all)) if (!seen.has(id) && Array.isArray(v) && v[0]) rows.push(['label', id, String(v[0])]);
+    return json({ rows });
+  }
   return null;
 }

@@ -413,6 +413,30 @@ export async function handleGrammarAdmin(request, env, path, user) {
         .run();
     return json({ ok: true, body });
   }
+  // 교재 글 한꺼번에 넣기 (다른 학원에서 받은 교재 글 꾸러미): 원장님만. 개념 정리(note), 문제집(work), 개념 이름표(label)
+  if (path === '/api/admin/gr/book-import' && m === 'POST') {
+    requireOwner(user);
+    const b = await readJson(request);
+    const rows = Array.isArray(b.rows) ? b.rows : [];
+    if (!rows.length) throw new HttpError(400, '넣을 교재 글이 없어요.');
+    if (rows.length > 3000) throw new HttpError(400, '한 번에 3000줄까지 넣을 수 있어요.');
+    const at = now();
+    const uid = int(user.id, 0);
+    const st = [];
+    let n = 0;
+    for (const r of rows) {
+      if (!Array.isArray(r)) continue;
+      const kind = r[0] === 'work' || r[0] === 'note' || r[0] === 'label' ? r[0] : '';
+      const key = String(r[1] || '');
+      const body = String(r[2] || '').replace(/\r/g, '').trim().slice(0, kind === 'label' ? 80 : 20000);
+      if (!kind || !QID.test(key) || !body) continue;
+      st.push(env.DB.prepare('INSERT INTO gr_book (kind, key, body, by_id, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(kind, key) DO UPDATE SET body = excluded.body, by_id = excluded.by_id, at = excluded.at').bind(kind, key, body, uid, at));
+      n++;
+    }
+    if (!n) throw new HttpError(400, '넣을 수 있는 교재 글이 없어요. 아이비 그래머 교재 글 파일이 맞는지 확인해 주세요.');
+    for (let i = 0; i < st.length; i += 50) await env.DB.batch(st.slice(i, i + 50));
+    return json({ ok: true, n });
+  }
   // 이상한 문제를 글자로 고쳐 쓰기: 그림 대신 이 글을 보여 줘요. 비워서 보내면 원래 그림으로 돌아가요
   if (path === '/api/admin/gr/txt' && m === 'POST') {
     const b = await readJson(request);

@@ -4909,7 +4909,7 @@ async function vocaV2Pack(onStep) {
   onStep('고친 뜻과 예문을 읽는 중');
   const { docs: all } = await api('/api/admin/share-pack/voca-docs');
   const docs = {};
-  for (const [path, d] of Object.entries(all || {})) if (path === 'fix/main' || want.has(path.slice(5))) docs[path] = d;
+  for (const [path, d] of Object.entries(all || {})) if (path === 'fix/main' || want.has(path.slice(5).replace(/~ex$/, ''))) docs[path] = d; // 예문 문서는 'sets/<세트>~ex' 예요
   onStep('파일로 묶는 중');
   let blob = new Blob([JSON.stringify({ ivy_voca_pack: 1, what: '아이비 보카마스터 2.0', at: Math.floor(Date.now() / 1000), files, docs })], { type: 'application/json' });
   blob = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
@@ -4934,8 +4934,41 @@ async function mockPack(onStep) {
   saveFile(blob, name);
   return `${name} (${items.length.toLocaleString()}문항, ${fmtBytes(blob.size)})`;
 }
+// 아이비 그래머 교재 글: 고친 개념 정리, 문제집, 개념 이름표. 교재 원문은 프로그램에 이미 들어 있어요
+async function grBookPack() {
+  const r = await api('/api/admin/share-pack/gr-book');
+  const rows = r.rows || [];
+  if (!rows.length) throw new Error('이 강의실에는 고친 교재 글이 아직 없어요. 문법 → 관리 → 교재 인쇄에서 글을 고치면 여기에 담겨요.');
+  const blob = new Blob([JSON.stringify({ kind: 'ivy-gr-book', rows, at: Math.floor(Date.now() / 1000) })], { type: 'application/json' });
+  const name = `ivy_grammar_book_${dayStamp()}.json`;
+  saveFile(blob, name);
+  const n = (k) => rows.filter((x) => x[0] === k).length;
+  return `${name} (개념 정리 ${n('note')}개, 문제집 ${n('work')}강, 개념 이름 ${n('label')}개)`;
+}
 function SharePack() {
   const [busy, setBusy] = useState('');
+  const pick = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    setBusy('grin');
+    try {
+      const d = JSON.parse(await f.text());
+      if (!d || d.kind !== 'ivy-gr-book' || !Array.isArray(d.rows)) throw new Error('아이비 그래머 교재 글 파일이 아니에요. ivy_grammar_book_날짜.json 파일을 골라 주세요.');
+      let n = 0;
+      for (let i = 0; i < d.rows.length; i += 400) {
+        const r = await api('/api/admin/gr/book-import', { method: 'POST', body: { rows: d.rows.slice(i, i + 400) } });
+        n += r.n || 0;
+        setMsg(`교재 글 넣는 중 ${Math.min(i + 400, d.rows.length)}/${d.rows.length}`);
+      }
+      setMsg(`교재 글 ${n}줄을 넣었어요. 문법 → 관리 → 교재 인쇄에서 확인해 보세요.`);
+      toast('교재 글을 넣었어요');
+    } catch (err) {
+      setMsg('');
+      toastErr(err);
+    }
+    setBusy('');
+  };
   const [msg, setMsg] = useState('');
   const run = (k, fn) => async () => {
     setBusy(k);
@@ -4951,12 +4984,15 @@ function SharePack() {
   return html`<section class="panel"><div class="panel-h"><h2>다른 학원에 자료 나눠 주기</h2></div><div class="panel-b stack">
     <p class="muted" style="margin:0;font-size:14px">아이비클래스를 쓰는 다른 원장님께 드릴 자료 파일을 만들어요. 학생, 반, 성적 기록은 들어가지 않아요.</p>
     <div class="row wrap" style="gap:8px"><${Btn} icon="download" busy=${busy === 'voca'} disabled=${!!busy} onClick=${run('voca', vocaV2Pack)}>아이비 보카마스터 2.0 꾸러미</${Btn}>
-      <${Btn} icon="download" busy=${busy === 'mock'} disabled=${!!busy} onClick=${run('mock', mockPack)}>모의고사 기출 자료 파일</${Btn}></div>
+      <${Btn} icon="download" busy=${busy === 'mock'} disabled=${!!busy} onClick=${run('mock', mockPack)}>모의고사 기출 자료 파일</${Btn}>
+      <${Btn} icon="download" busy=${busy === 'gr'} disabled=${!!busy} onClick=${run('gr', grBookPack)}>아이비 그래머 교재 글</${Btn}>
+      <label class="btn secondary" style=${`cursor:pointer;${busy ? 'opacity:.42;pointer-events:none' : ''}`}><${Icon} name="upload" />받은 교재 글 넣기<input type="file" accept=".json,application/json" hidden disabled=${!!busy} onChange=${pick} /></label></div>
     ${msg && html`<div class="muted" style="font-size:13.5px">${msg}</div>`}
     <ul class="bk-notes">
       <li><b>단어</b>받은 원장님은 반 → 단어에서 <b>자료 꾸러미 파일 고르기</b>로 이 파일을 넣어요. 2.0 세트와 고친 뜻, 예문만 들어 있어요.</li>
       <li><b>기출</b>받은 원장님은 새 강의 → 기출 문제 은행에서 <b>기출 자료 파일 넣기</b>로 이 파일을 넣어요. 해석 교정과 뽑아 둔 단어까지 들어 있어요.</li>
-      <li><b>문법</b>아이비 그래머는 학원 PC의 <b>영문법_자료실</b> 폴더를 압축해서 드려요. 받은 원장님은 문법 화면에 그 폴더 위치를 넣고 <b>올리기 시작</b>을 눌러요.</li>
+      <li><b>문법 교재</b>교재 3권의 원문은 프로그램에 이미 들어 있어요. 이 단추의 파일에는 원장님이 고친 개념 정리, 문제집, 개념 이름이 들어 있어요. 받은 원장님은 <b>받은 교재 글 넣기</b>로 넣으면 문법 → 교재 열기에서 개념책과 문제집을 인쇄하고 강의를 만들 수 있어요. 문제 자료실은 없어도 돼요.</li>
+      <li><b>문법 문제 자료실</b>숙제로 낼 문제를 고르려면 학원 PC의 <b>영문법_자료실</b> 폴더를 압축해서 따로 드려요. 받은 원장님은 문법 화면에 그 폴더 위치를 넣고 <b>올리기 시작</b>을 눌러요.</li>
       <li><b>조심할 것</b>기출 지문은 교육청·평가원 문항이에요. GitHub 같은 공개된 곳에 올리지 말고 아는 원장님께만 따로 드려요.</li>
     </ul>
   </div></section>`;
