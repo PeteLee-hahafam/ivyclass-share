@@ -4955,7 +4955,7 @@ function SettingsAcademy({ onInfo }) {
 }
 
 // ---------------------------------------------------------------- 원장님 학원 열쇠 (12/19, 서버 src/share.js)
-// 형님 사이트: 학원마다 열쇠를 만들어 드리고, 끄면 그 학원은 하루 안에 교재 자료(단어 증보 교재, 어원, 보카 예문, 문법 문제)가 끊겨요.
+// 형님 사이트: 학원마다 열쇠를 만들어 드리고, 끄면 그 학원은 10분 안에 교재 자료(단어 증보 교재, 어원, 보카 예문, 문법 문제)가 끊겨요.
 // 열쇠 글자는 만들 때 한 번만 보여요 (사이트에는 열쇠를 알아볼 표시만 남아요)
 function ShareKeys() {
   const { data, reload } = useAsync(() => api('/api/admin/share-keys'), []);
@@ -4977,7 +4977,7 @@ function ShareKeys() {
     setBusy('');
   };
   const turn = async (k) => {
-    if (k.on && !(await confirmBox({ title: `${k.name} 열쇠를 끌까요?`, body: '그 학원 사이트가 다음에 자료를 다시 받으러 올 때(보통 하루 안) 단어 증보 교재, 어원, 보카 예문, 문법 문제가 비어요. 그 사이트가 형님 사이트에 닿지 못하는 동안에는 받아 둔 자료를 그대로 써요. 다시 켜면 한 시간쯤 안에 다시 나와요.', ok: '끄기' }))) return;
+    if (k.on && !(await confirmBox({ title: `${k.name} 열쇠를 끌까요?`, body: '그 학원 사이트가 다음에 자료를 확인할 때(보통 10분 안) 단어 증보 교재, 어원, 보카 예문, 문법 문제가 비어요. 그 사이트가 형님 사이트에 닿지 못하는 동안에는 받아 둔 자료를 그대로 써요. 다시 켜면 10분쯤 안에 다시 나와요.', ok: '끄기' }))) return;
     setBusy(`t${k.id}`);
     try {
       await api(`/api/admin/share-keys/${k.id}`, { method: 'PATCH', body: { on: !k.on } });
@@ -4989,7 +4989,7 @@ function ShareKeys() {
     setBusy('');
   };
   const del = async (k) => {
-    if (!(await confirmBox({ title: `${k.name} 열쇠를 지울까요?`, body: '지우면 되살릴 수 없어요. 그 학원 사이트가 다음에 자료를 다시 받으러 올 때(보통 하루 안) 자료가 비고, 다시 드리려면 새 열쇠를 만들어야 해요.', ok: '지우기', danger: true }))) return;
+    if (!(await confirmBox({ title: `${k.name} 열쇠를 지울까요?`, body: '지우면 되살릴 수 없어요. 그 학원 사이트가 다음에 자료를 확인할 때(보통 10분 안) 자료가 비고, 다시 드리려면 새 열쇠를 만들어야 해요.', ok: '지우기', danger: true }))) return;
     setBusy(`d${k.id}`);
     try {
       await api(`/api/admin/share-keys/${k.id}`, { method: 'DELETE' });
@@ -5002,7 +5002,7 @@ function ShareKeys() {
   };
   const keys = (data && data.keys) || [];
   return html`<section class="panel"><div class="panel-h"><h2>원장님 학원 열쇠</h2></div><div class="panel-b stack">
-      <p class="muted" style="margin:0;font-size:13.5px">공개판으로 강의실을 만든 원장님께 열쇠를 한 줄 드리면, 그 학원 설정에 붙여 넣어 단어 증보 교재, 어원, 보카 예문, 문법 문제를 받아 가요. 끄거나 지우면 하루 안에 그 학원 자료가 비어요.</p>
+      <p class="muted" style="margin:0;font-size:13.5px">공개판으로 강의실을 만든 원장님께 열쇠를 한 줄 드리면, 그 학원 설정에 붙여 넣어 단어 증보 교재, 어원, 보카 예문, 문법 문제를 받아 가요. 형님이 사이트를 새로 올리거나 열쇠를 끄면, 그 학원에서 자료를 열 때 마지막 확인에서 10분이 지났으면 바뀐 대로 나와요(새 자료, 또는 빈 자료). 이미 열어 둔 화면은 새로 고쳐야 바뀔 수 있어요.</p>
       <form class="row wrap" style="gap:8px;align-items:flex-end" onSubmit=${make}>
         <div style="flex:1;min-width:200px"><${Field} label="학원 이름"><input value=${name} maxlength="60" onInput=${(e) => setName(e.target.value)} placeholder="예: 행복영어학원" autocomplete="off" /></${Field}></div>
         <${Btn} type="submit" icon="key" busy=${busy === 'make'} disabled=${!name.trim()}>만들기</${Btn}>
@@ -5056,7 +5056,7 @@ function ShareKeyIn({ s, onDone }) {
   };
   const state = !s.share_key_set ? '아직 넣지 않았어요. 열쇠가 없으면 그 자료만 비어 있고 다른 기능은 그대로예요.'
     : s.share_key_state === 'off' ? '열쇠가 꺼져 있어요. 형님께 여쭤 주세요.'
-    : '열쇠를 넣었어요. 자료는 하루에 한 번 새로 받아요.';
+    : '열쇠를 넣었어요. 자료를 열 때 마지막 확인에서 10분이 지났으면 형님 사이트에 바뀐 것이 있는지 다시 확인해요.';
   return html`<section class="panel"><div class="panel-h"><h2>형님 자료 열쇠</h2></div><div class="panel-b stack">
     <p class="muted" style="margin:0;font-size:13.5px">받은 열쇠를 붙여 넣으면 단어 증보 교재, 어원, 보카 예문, 문법 문제가 나와요.</p>
     <div class=${`notice ${s.share_key_set && s.share_key_state === 'off' ? 'amber' : ''}`} role="status"><${Icon} name="key" /><div>${state}</div></div>

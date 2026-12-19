@@ -7,8 +7,8 @@
 //
 // 원장님 사이트 (공개판으로 만든 사이트, 자료가 비어 있어요)
 // - 설정 → 학원 정보 → '형님 자료 열쇠'에 받은 열쇠를 붙여 넣어요 (설정 share_secret, 화면에는 넣었는지만 알려요)
-// - 받은 자료는 R2 share-cache/<이름> 에 받은 시각과 함께 두고, 23시간이 지나면 다시 받아요
-// - 형님이 열쇠를 끄면 다시 받을 때 401 이 와서 담아 둔 자료를 지워요. 그래서 그 사이트가 형님 사이트에 닿고 자료를 부르면 하루 안에 끊겨요
+// - 받은 자료는 R2 share-cache/<이름> 에 받은 시각, 판 표시(ETag)와 함께 두고, 10분마다 바뀌었는지 물어요 (안 바뀌면 304)
+// - 형님이 열쇠를 끄면 다시 물을 때 401 이 와서 담아 둔 자료를 지워요. 그래서 그 사이트가 형님 사이트에 닿고 자료를 부르면 10분 안에 끊겨요
 //   (형님 사이트에 닿지 못하는 동안에는 담아 둔 자료를 그대로 써요. 시한은 연결이 될 때 기준이에요, GPT 7870763637)
 // - 형님 사이트에 닿지 않으면(인터넷, 형님 사이트 문제) 담아 둔 자료를 그대로 써요
 // - 열쇠가 없거나 꺼지면 그 자료만 비어 있고 다른 기능은 그대로예요 (단어 증보 교재, 어원, 보카 예문, 문법 문제)
@@ -75,12 +75,16 @@ export function protectedAsset(pathname) {
   return null;
 }
 
-const FRESH_MS = 23 * 3600 * 1000; // 이만큼 지나면 다시 받아요 (끈 열쇠가 하루 안에 끊기게)
-const MEMO_MS = 10 * 60 * 1000; // 서버 칸 안에서 받은 자료를 다시 확인하지 않고 쓰는 시간
+// 12/20 형님 "6시간 너무 길고 내가 업데이트하면 바로 반영될 수는 없냐?": 10분마다 형님 사이트에 바뀌었는지 물어요.
+// 형님 사이트는 판 표시(ETag, 올린 판 번호 + 자료 이름)를 주고, 안 바뀌었으면 304 로 짧게 답해요. 바뀌면 그때 새로 받아요.
+// 그래서 형님이 새 판을 올리면 원장님 사이트에 10분 안에 나오고, 끈 열쇠도 10분 안에 끊겨요 (형님 사이트에 닿을 때)
+const FRESH_MS = 10 * 60 * 1000;
+const MEMO_MS = 60 * 1000; // 서버 칸 안에서 읽어 둔 JSON 을 다시 확인하지 않고 쓰는 시간
 const TIMEOUT_MS = 15000;
-const OFF_RETRY_MS = 3600 * 1000; // 꺼진 열쇠는 한 시간에 한 번만 다시 물어봐요 (형님 사이트에 요청이 몰리지 않게, 다시 켜면 한 시간 안에 나와요)
+const OFF_RETRY_MS = 10 * 60 * 1000; // 꺼진 열쇠는 10분에 한 번만 다시 물어봐요 (다시 켜면 10분 안에 나와요)
 const FAIL_RETRY_MS = 5 * 60 * 1000; // 형님 사이트에 닿지 않으면 5분 동안은 다시 묻지 않아요 (화면이 오래 기다리지 않게)
 const failed = new Map(); // 이름 → 닿지 않은 때 (서버 칸 안에서만)
+const checked = new Map(); // 이름 → 형님 사이트가 '그대로(304)'라고 답한 때 (서버 칸 안에서만)
 const KEY_RE = /^ivk_[A-Za-z0-9_-]{43}$/;
 const cacheKey = (name) => `share-cache/${name}`;
 
@@ -125,6 +129,7 @@ async function setState(env, state, cur) {
 export async function clearShareCache(env) {
   memo.clear();
   failed.clear();
+  checked.clear();
   let cursor;
   do {
     const r = await env.BUCKET.list({ prefix: 'share-cache/', cursor });
@@ -134,13 +139,20 @@ export async function clearShareCache(env) {
   } while (cursor);
 }
 // 형님 사이트에서 한 가지 자료를 받아 담아 둬요. { ok, status, body, at }
-async function pull(env, name, key) {
+async function pull(env, name, key, etag = '') {
   const type = typeOf(name);
   let res;
+  const headers = { Authorization: `Bearer ${key}` };
+  if (etag) headers['If-None-Match'] = etag;
   try {
-    res = await fetch(`${upstreamOf(env)}/api/share/up/${name}`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(`${upstreamOf(env)}/api/share/up/${name}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
     return { ok: false, status: 0 };
+  }
+  // 안 바뀌었어요: 담아 둔 자료를 그대로 써요
+  if (res.status === 304 && etag) {
+    if (res.body) await res.body.cancel().catch(() => {});
+    return { ok: false, status: 304 };
   }
   if (!res.ok) {
     if (res.body) await res.body.cancel().catch(() => {});
@@ -160,8 +172,9 @@ async function pull(env, name, key) {
     return { ok: false, status: 0 };
   }
   const at = Date.now();
-  await env.BUCKET.put(cacheKey(name), buf, { httpMetadata: { contentType: type }, customMetadata: { fetched_at: String(at) } });
-  return { ok: true, status: 200, body: buf, at };
+  const tag = String(res.headers.get('ETag') || '').slice(0, 200);
+  await env.BUCKET.put(cacheKey(name), buf, { httpMetadata: { contentType: type }, customMetadata: { fetched_at: String(at), etag: tag } });
+  return { ok: true, status: 200, body: buf, at, etag: tag };
 }
 
 // 자료 한 가지: { body(글, ArrayBuffer, 스트림 가운데 하나), type, at } 또는 null (없음)
@@ -172,14 +185,23 @@ export async function shareBody(env, name, origin) {
   if (!key) return null;
   const type = typeOf(name);
   const obj = await env.BUCKET.get(cacheKey(name));
-  const at = obj ? Number((obj.customMetadata || {}).fetched_at) || 0 : 0;
-  if (obj && Date.now() - at < FRESH_MS) return { body: obj.body, type, at };
-  // 꺼진 열쇠라고 들은 지 한 시간이 안 됐거나, 방금 형님 사이트에 닿지 않았으면 다시 묻지 않아요
+  const meta = obj ? obj.customMetadata || {} : {};
+  const at = obj ? Number(meta.fetched_at) || 0 : 0;
+  // 받은 때나 '그대로'라고 들은 때에서 10분이 안 지났으면 묻지 않아요
+  if (obj && Date.now() - Math.max(at, checked.get(name) || 0) < FRESH_MS) return { body: obj.body, type, at };
+  // 꺼진 열쇠라고 들은 지 10분이 안 됐거나, 방금 형님 사이트에 닿지 않았으면 다시 묻지 않아요
   const offAt = isOff(state) ? Number(String(state).slice(4)) || 0 : 0;
   if (!obj && offAt && Date.now() - offAt < OFF_RETRY_MS) return null;
   if (Date.now() - (failed.get(name) || 0) < FAIL_RETRY_MS) return obj ? { body: obj.body, type, at, stale: true } : null;
-  const r = await pull(env, name, key);
+  const r = await pull(env, name, key, obj ? meta.etag || '' : '');
+  if (r.status === 304) {
+    failed.delete(name);
+    checked.set(name, Date.now());
+    await setState(env, 'ok', state);
+    return { body: obj.body, type, at };
+  }
   if (r.ok) {
+    checked.delete(name);
     if (obj && obj.body) await obj.body.cancel().catch(() => {});
     failed.delete(name);
     await setState(env, 'ok', state);
@@ -190,6 +212,7 @@ export async function shareBody(env, name, origin) {
     if (obj && obj.body) await obj.body.cancel().catch(() => {});
     await env.BUCKET.delete(cacheKey(name));
     memo.delete(name);
+    checked.delete(name);
     await setState(env, `off:${Date.now()}`, state);
     return null;
   }
@@ -247,9 +270,13 @@ export async function handleShareUp(request, env, path) {
   if (!row || !row.on_flag) throw new HttpError(401, '학원 열쇠가 맞지 않거나 꺼져 있어요.', 'share_key');
   if (!SHARE_NAMES.includes(name)) throw new HttpError(404, '없는 자료예요.');
   await env.DB.prepare('UPDATE share_keys SET last_at = ?, hits = hits + 1 WHERE id = ?').bind(now(), row.id).run();
+  // 판 표시: 형님 자료는 모두 사이트를 올릴 때만 바뀌어요 (화면 파일, src/data). 올린 판 번호 + 자료 이름이면 충분해요
+  const ver = String((env.CF_VERSION_METADATA && env.CF_VERSION_METADATA.id) || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 64);
+  const etag = ver ? `"${ver}-${name}"` : '';
+  if (etag && (request.headers.get('If-None-Match') || '') === etag) return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': 'no-store' } });
   const p = await localBody(env, name, new URL(request.url).origin);
   if (!p) throw new HttpError(404, '없는 자료예요.');
-  return new Response(p.body, { headers: { 'Content-Type': p.type, 'Cache-Control': 'no-store' } });
+  return new Response(p.body, { headers: { 'Content-Type': p.type, 'Cache-Control': 'no-store', ...(etag ? { ETag: etag } : {}) } });
 }
 
 // ---------------------------------------------------------------- 로그인한 사람이 받는 화면 파일 (worker.js 가 /assets/, /v/ 에서 불러요)
@@ -261,13 +288,31 @@ export async function serveProtected(request, env, hit, user, versioned) {
   if (!hit.entry) throw new HttpError(404, '없는 파일이에요.');
   const origin = new URL(request.url).origin;
   const e = hit.entry;
-  let p = isShareSource() ? null : await shareBody(env, e.name, origin);
+  const source = isShareSource();
+  let p = source ? null : await shareBody(env, e.name, origin);
   if (!p) p = await localBody(env, e.name, origin);
   if (!p) throw new HttpError(404, '자료가 없어요.', 'no_data');
-  // 로그인한 사람의 브라우저에만 담아 둬요 (판 번호가 붙은 주소는 바뀌지 않아요)
-  const headers = { 'Content-Type': e.type, 'Cache-Control': versioned ? 'private, max-age=86400' : 'private, max-age=300', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' };
-  if (m === 'HEAD') {
+  const cancel = async () => {
     if (p.body && typeof p.body.cancel === 'function') await p.body.cancel().catch(() => {});
+  };
+  const headers = { 'Content-Type': e.type, Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' };
+  if (source) {
+    // 형님 사이트: 자료는 사이트를 올릴 때만 바뀌어요. 로그인한 사람의 브라우저에만 담아 둬요 (판 번호가 붙은 주소는 바뀌지 않아요)
+    headers['Cache-Control'] = versioned ? 'private, max-age=86400' : 'private, max-age=300';
+  } else {
+    // 원장님 사이트: 형님이 자료를 고치면 이 사이트의 판 번호는 그대로라서, 브라우저가 오래 담아 두면 옛 자료를 써요 (GPT 7871658832).
+    // 매번 사이트에 물어보게(no-cache) 하고, 받은 때로 만든 판 표시가 같으면 304 로 짧게 답해요
+    const ver = String((env.CF_VERSION_METADATA && env.CF_VERSION_METADATA.id) || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 64);
+    const etag = `W/"${e.name}-${p.at ? `k${p.at}` : `s${ver}`}"`;
+    headers['Cache-Control'] = 'private, no-cache';
+    headers.ETag = etag;
+    if ((request.headers.get('If-None-Match') || '') === etag) {
+      await cancel();
+      return new Response(null, { status: 304, headers });
+    }
+  }
+  if (m === 'HEAD') {
+    await cancel();
     return new Response(null, { headers });
   }
   return new Response(p.body, { headers });
