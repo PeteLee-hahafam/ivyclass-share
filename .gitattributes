@@ -1,0 +1,10 @@
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary
+*.woff2 binary
+*.mp4 binary
+# 원장님들이 GitHub 에서 그대로 받는 공용 엔진 설치 파일은 윈도우 줄바꿈(CRLF) 그대로 저장해요
+IvyEngine-Setup.bat -text

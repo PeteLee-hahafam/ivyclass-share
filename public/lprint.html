@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>듣기 평가 인쇄</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/media/app-icon/icon-192.png">
+<link rel="stylesheet" href="/assets/pretendard.css">
+<link rel="stylesheet" href="/assets/fonts/print/fonts.css">
+<link rel="stylesheet" href="/assets/listen/print.css">
+</head>
+<body>
+<div class="lp-bar" id="bar">
+  <div class="lp-bar-in">
+    <b id="bar-title">듣기 평가</b>
+    <nav class="lp-docs" id="docs"></nav>
+    <span class="lp-sp"></span>
+    <label class="lp-opt" id="opt-ko" hidden><input type="checkbox" id="ko"> 우리말 해석</label>
+    <label class="lp-opt" id="opt-lv" hidden>빈칸 <select id="lv"><option value="1">적게</option><option value="2" selected>보통</option><option value="3">많이</option></select></label>
+    <button class="lp-btn pri" id="print" disabled>인쇄</button>
+  </div>
+  <div class="lp-msg" id="msg">불러오는 중이에요…</div>
+</div>
+<main id="book"></main>
+<script type="module" src="/assets/listen/print.js"></script>
+</body>
+</html>

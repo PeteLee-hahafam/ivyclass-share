@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문법 문제지 인쇄</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/media/app-icon/icon-192.png">
+<link rel="stylesheet" href="/assets/pretendard.css">
+<link rel="stylesheet" href="/assets/grammar/print.css">
+</head>
+<body>
+<div class="gp-bar" id="bar">
+  <div class="gp-bar-in">
+    <b id="bar-title">문법 문제지</b>
+    <nav class="gp-docs" id="docs"></nav>
+    <span class="gp-sp"></span>
+    <label class="gp-opt">글자 <select id="scale"><option value="0.5">작게</option><option value="0.565" selected>보통</option><option value="0.65">크게</option></select></label>
+    <label class="gp-opt" id="opt-cards" hidden>개념마다 카드 <select id="cards"><option value="1">1장</option><option value="2" selected>2장</option><option value="99">모두</option></select></label>
+    <button class="gp-btn pri" id="print" disabled>인쇄</button>
+  </div>
+  <div class="gp-msg" id="msg">불러오는 중이에요…</div>
+</div>
+<main id="book"></main>
+<script type="module" src="/assets/grammar/print.js"></script>
+</body>
+</html>

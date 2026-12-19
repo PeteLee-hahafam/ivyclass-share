@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학습지 인쇄</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/media/app-icon/icon-192.png">
+<link rel="stylesheet" href="/assets/pretendard.css">
+<link rel="stylesheet" href="/assets/fonts/print/fonts.css">
+<link rel="stylesheet" href="/assets/printsheet.css">
+<link rel="stylesheet" href="/assets/notes.css">
+</head>
+<body>
+<div class="ps-bar nt-bar" id="bar">
+  <div class="ps-bar-in">
+    <b id="bar-title">학습지</b>
+    <span class="ps-sp"></span>
+    <button class="ps-btn pri" id="print-exam" disabled>학생용 인쇄</button>
+    <button class="ps-btn" id="print-key" disabled>정답 인쇄</button>
+  </div>
+  <div class="nt-row"><div class="nt-tabs" id="tabs" role="tablist" aria-label="학습지 종류"></div></div>
+  <div class="nt-row" id="opts"></div>
+  <div class="ps-msg" id="msg">학습지를 만드는 중이에요…</div>
+</div>
+<main id="book"></main>
+<script type="module" src="/assets/notes.js"></script>
+</body>
+</html>
