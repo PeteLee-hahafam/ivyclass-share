@@ -1,0 +1,26 @@
+/* 원장님 강의실 자동 업데이트 켜기 (start.html, 12/20) */
+:root { --ink: #17201b; --ink-2: #3b4640; --line: #e3e6e1; --board: #1e3a2f; --ok: #1f6b45; --warn: #8a5a00; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: var(--ink); background: #f6f7f4; line-height: 1.6; }
+.wrap { max-width: 640px; margin: 0 auto; padding: 28px 18px 60px; }
+h1 { font-size: 24px; margin: 0 0 6px; }
+.lead { margin: 0 0 18px; color: var(--ink-2); }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+h2 { font-size: 17px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--board); color: #fff; font-size: 13px; }
+.row { display: flex; gap: 8px; }
+input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border: 1px solid #c9cfc8; border-radius: 10px; }
+.btn { display: inline-block; font: inherit; font-weight: 700; padding: 10px 16px; border-radius: 10px; border: 0; background: var(--board); color: #fff; cursor: pointer; text-decoration: none; }
+.btn.big { width: 100%; padding: 14px; font-size: 17px; }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+.steps { margin: 12px 0 6px; padding-left: 20px; }
+.hint { font-size: 13.5px; color: var(--ink-2); margin: 8px 0 0; }
+.msg { font-size: 14px; margin: 8px 0 0; }
+.msg.bad { color: #a12a2a; }
+.ok { color: var(--ok); font-weight: 600; }
+a { color: var(--board); }
+select { font: inherit; padding: 6px 8px; border: 1px solid #c9cfc8; border-radius: 8px; }
+textarea { width: 100%; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 8px; border: 1px solid #c9cfc8; border-radius: 8px; margin: 8px 0; }
+details { margin-top: 10px; }
+summary { cursor: pointer; font-size: 14px; color: var(--ink-2); }
+button.link { font: inherit; background: none; border: 0; padding: 0; color: var(--board); text-decoration: underline; cursor: pointer; }

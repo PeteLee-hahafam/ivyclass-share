@@ -63,6 +63,7 @@ export const BACKUP_TABLES = [
   T('q_items', 50),
   T('settings', 200),
   T('share_keys', 500),
+  T('share_asks', 500),
 ];
 // 일부러 뺀 표: 로그인(sessions, login_attempts), 알림 주소(push_subs), 엔진 작업 줄(tasks), 표 만든 기록(d1_migrations), 이름 목소리 파일 목록(name_clips)
 const SKIP_TABLES = ['sessions', 'login_attempts', 'push_subs', 'tasks', 'd1_migrations', 'name_clips'];

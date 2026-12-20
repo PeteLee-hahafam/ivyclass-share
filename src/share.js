@@ -255,7 +255,8 @@ export async function sharedJson(env, name, origin) {
 export async function shareStatus(env) {
   if (isShareSource()) return { share_source: true, share_key_set: false, share_key_state: '' };
   const { key, state } = await keyState(env);
-  return { share_source: false, share_key_set: !!key, share_key_state: key ? (isOff(state) ? 'off' : state) : '' };
+  const a = await env.DB.prepare("SELECT value FROM settings WHERE key = 'share_ask_state'").first();
+  return { share_source: false, share_key_set: !!key, share_key_state: key ? (isOff(state) ? 'off' : state) : '', share_ask_state: (a && a.value) || '' };
 }
 
 // ---------------------------------------------------------------- 형님 사이트: 원장님 사이트가 자료를 받아 가는 곳
@@ -354,6 +355,48 @@ export async function handleShareAdmin(request, env, path) {
       return json({ ok: true });
     }
   }
+  // 형님 사이트: 원장님 사이트가 보낸 자료 신청 (허락, 허락하지 않기, 지우기)
+  if (path === '/api/admin/share-keys/asks' && m === 'GET') {
+    const { results } = await env.DB.prepare('SELECT a.*, k.on_flag AS key_on FROM share_asks a LEFT JOIN share_keys k ON k.id = a.key_id ORDER BY a.id DESC').all();
+    return json({ asks: (results || []).map(askRow) });
+  }
+  if ((mm = path.match(/^\/api\/admin\/share-keys\/asks\/(\d+)$/))) {
+    const id = int(mm[1]);
+    const row = await env.DB.prepare('SELECT * FROM share_asks WHERE id = ?').bind(id).first();
+    if (!row) throw new HttpError(404, '없는 신청이에요.');
+    if (m === 'POST') {
+      const b = await readJson(request);
+      const t = now();
+      const kr = row.key_id ? await env.DB.prepare('SELECT id FROM share_keys WHERE id = ?').bind(row.key_id).first() : null;
+      if (b.ok && row.checked === 0) throw new HttpError(400, '그 학원 사이트를 아직 확인하지 못했어요. 그 사이트가 다시 신청하면(보통 10분 안) 확인돼요. 급하면 아래에서 열쇠를 직접 만들어 드려요.', 'unchecked');
+      if (b.ok) {
+        // 허락: 전에 받아 간 열쇠가 남아 있으면 그 열쇠를 다시 켜요. 없으면 원장님 사이트가 다음에 물을 때(10분 안) 새 열쇠를 받아요
+        if (kr) {
+          await env.DB.batch([
+            env.DB.prepare('UPDATE share_keys SET on_flag = 1 WHERE id = ?').bind(kr.id),
+            env.DB.prepare("UPDATE share_asks SET status = 'done', updated_at = ? WHERE id = ?").bind(t, id),
+          ]);
+        } else await env.DB.prepare("UPDATE share_asks SET status = 'ok', key_id = NULL, updated_at = ? WHERE id = ?").bind(t, id).run();
+      } else {
+        // 허락하지 않기: 받아 간 열쇠가 있으면 꺼요 (그 학원은 10분 안에 자료가 끊겨요)
+        const list = [env.DB.prepare("UPDATE share_asks SET status = 'no', updated_at = ? WHERE id = ?").bind(t, id)];
+        if (kr) list.push(env.DB.prepare('UPDATE share_keys SET on_flag = 0 WHERE id = ?').bind(kr.id));
+        await env.DB.batch(list);
+      }
+      return json({ ok: true });
+    }
+    if (m === 'DELETE') {
+      // 신청 줄만 지워요 (받아 간 열쇠는 아래 열쇠 목록에서 따로 끄거나 지워요). 그 사이트가 다시 신청하면 새 줄이 생겨요
+      await env.DB.prepare('DELETE FROM share_asks WHERE id = ?').bind(id).run();
+      return json({ ok: true });
+    }
+  }
+  // 원장님 사이트: 형님께 자료 신청하고, 허락되면 열쇠 받기 (원장님이 강의실을 열 때 teacher.js 가 불러요)
+  if (path === '/api/admin/share-key/link' && m === 'POST') {
+    const b = await readJson(request).catch(() => null);
+    const r = await shareLink(env, new URL(request.url).origin, !!(b && b.force));
+    return json(r);
+  }
   // 원장님 사이트: 받은 열쇠 넣기, 지우기
   if (path === '/api/admin/share-key' && m === 'PUT') {
     const b = await readJson(request);
@@ -368,13 +411,271 @@ export async function handleShareAdmin(request, env, path) {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO settings (key, value) VALUES ('share_secret', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key),
       env.DB.prepare("INSERT INTO settings (key, value) VALUES ('share_state', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(r.ok ? 'ok' : ''),
+      env.DB.prepare("DELETE FROM settings WHERE key = 'share_ask_off'"),
     ]);
     return json({ ok: true, reached: r.ok });
   }
   if (path === '/api/admin/share-key' && m === 'DELETE') {
-    await env.DB.prepare("DELETE FROM settings WHERE key IN ('share_secret', 'share_state')").run();
+    // 원장님이 지웠으면 형님께 다시 신청해 열쇠를 저절로 받지 않아요 (설정의 '지금 확인'이나 붙여 넣기로 다시 켜요)
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM settings WHERE key IN ('share_secret', 'share_state', 'share_ask_state')"),
+      env.DB.prepare("INSERT INTO settings (key, value) VALUES ('share_ask_off', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value"),
+    ]);
     await clearShareCache(env);
     return json({ ok: true });
   }
   return null;
+}
+
+// ---------------------------------------------------------------- 자료 신청 (12/20 형님 "너무 복잡한데 쉽게 할 방법은 없냐?")
+// 원장님이 열쇠를 붙여 넣지 않아도 되게 해요. 원장님 사이트가 형님 사이트에 자료를 신청하고, 형님이 설정에서 '허락'을 누르면
+// 원장님 사이트가 10분 안에 열쇠를 저절로 받아 넣어요 (붙여 넣는 칸도 그대로 있어요).
+// - 원장님 사이트: 원장님이 강의실을 열면(teacher.js) POST /api/admin/share-key/link. 비밀 한 줄을 만들어 settings(share_ask_secret)에 두고,
+//   그 SHA-256 을 학원 이름, 사이트 주소와 함께 형님 사이트 POST /api/share/ask 로 보내요. 비밀 글자와 학생 정보는 보내지 않아요
+// - 형님 사이트는 그 사이트의 GET /api/share/proof 가 같은 SHA-256 을 주는지 확인해요. 그 사이트를 가진 사람만 할 수 있어서
+//   다른 사람이 남의 학원 이름과 주소로 신청해도 받아 주지 않아요
+// - 형님이 허락하면 원장님 사이트가 POST /api/share/claim 에 비밀을 내고 열쇠를 받아요 (10분마다 cron, 원장님이 강의실을 열 때).
+//   열쇠는 그때 만들고 데이터베이스에는 SHA-256 만. 답이 중간에 끊겨 같은 비밀로 다시 받으면 그 열쇠 글자만 새로 바꿔 줘요(켜짐, 받은 횟수는 그대로)
+// - 형님이 끄거나 지운 열쇠는 다시 주지 않아요. 다시 드리려면 형님이 신청 줄에서 '허락'을 다시 눌러요
+const ASK_HASH_RE = /^[0-9a-f]{64}$/;
+const ASK_SECRET_RE = /^[A-Za-z0-9_-]{32,100}$/;
+const ASK_WAIT_MAX = 30; // 허락을 기다리는 신청은 30곳까지 (아무나 공개판으로 사이트를 만들 수 있어서)
+const ASK_WAIT_DAYS = 60; // 60일 넘게 허락하지 않은 신청은 지워요
+const ASK_EVERY_MS = 6 * 3600 * 1000; // 형님 사이트에 신청을 다시 알리는 간격 (형님이 신청 줄을 지웠을 때 다시 생기게)
+const ASK_TRY_MS = 60 * 1000; // 원장님 사이트가 형님 사이트에 묻는 가장 짧은 간격
+const ASK_TIMEOUT_MS = 8000;
+// 사이트 주소 한 모양으로: https, 포트와 아이디 없음, 숫자 주소(IP) 아님. 맞지 않으면 ''
+export function askSite(v) {
+  let u;
+  try {
+    u = new URL(String(v || '').trim());
+  } catch {
+    return '';
+  }
+  const h = u.hostname.toLowerCase();
+  if (u.protocol !== 'https:' || u.username || u.password || u.port || !h.includes('.') || h.endsWith('.') || /^[0-9.]+$/.test(h) || h.includes(':') || h === 'localhost') return '';
+  if (h.length > 120) return '';
+  return `https://${h}`;
+}
+const askRow = (r) => ({ id: r.id, site: r.site, name: r.name, status: r.status, checked: r.checked !== 0, key_id: r.key_id || 0, key_on: r.key_on === null || r.key_on === undefined ? null : !!r.key_on, created_at: r.created_at, updated_at: r.updated_at });
+// 그 사이트가 정말 이 신청을 했는지: 그 사이트의 /api/share/proof 가 같은 SHA-256 을 주면 ok, 다른 값이면 bad, 닿지 않으면(통신 오류, 5xx) down
+async function proveSite(site, hash) {
+  try {
+    const res = await fetch(`${site}/api/share/proof`, { redirect: 'manual', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(ASK_TIMEOUT_MS) });
+    if (res.status !== 200) {
+      if (res.body) await res.body.cancel().catch(() => {});
+      return res.status >= 500 ? 'down' : 'bad';
+    }
+    const txt = (await res.text()).slice(0, 500);
+    let got = '';
+    try {
+      got = String((JSON.parse(txt) || {}).hash || '');
+    } catch {
+      got = '';
+    }
+    return got === hash ? 'ok' : 'bad';
+  } catch {
+    return 'down';
+  }
+}
+export async function shareAskCount(env) {
+  if (!isShareSource()) return 0;
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM share_asks WHERE status = 'wait'").first();
+  return (r && r.n) || 0;
+}
+
+// ---------------------------------------------------------------- 로그인 없이 부르는 곳 (worker.js 가 /api/share/ 에서 불러요)
+export async function handleSharePublic(request, env, path) {
+  const m = request.method;
+  // 원장님 사이트: 형님 사이트가 '이 사이트가 정말 신청했는지' 확인해요. 비밀의 SHA-256 만 줘요
+  if (path === '/api/share/proof') {
+    if (m !== 'GET') throw new HttpError(405, '받기만 할 수 있어요.');
+    const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'share_ask_hash'").first();
+    const hash = r && ASK_HASH_RE.test(String(r.value || '')) ? r.value : '';
+    return json({ hash });
+  }
+  if (path === '/api/share/ask' || path === '/api/share/claim') {
+    if (!isShareSource()) throw new HttpError(404, '없는 주소예요.');
+    if (m !== 'POST') throw new HttpError(405, '보내기만 할 수 있어요.');
+    const b0 = await readJson(request);
+    const b = b0 && typeof b0 === 'object' ? b0 : {};
+    const t = now();
+    if (path === '/api/share/ask') {
+      const site = askSite(b.site);
+      const hash = String(b.hash || '');
+      const name = str(b.name, 60) || '이름 없는 학원';
+      if (!site || !ASK_HASH_RE.test(hash)) throw new HttpError(400, '신청 모양이 맞지 않아요.', 'bad_ask');
+      if (site === askSite(new URL(request.url).origin)) throw new HttpError(400, '이 사이트에는 신청할 수 없어요.', 'self');
+      await env.DB.prepare("DELETE FROM share_asks WHERE status = 'wait' AND updated_at < ?").bind(t - ASK_WAIT_DAYS * 86400).run();
+      const row = await env.DB.prepare('SELECT * FROM share_asks WHERE site = ?').bind(site).first();
+      // 허락하지 않은 사이트는 다시 묻지 않아요 (형님이 그 줄을 지우면 다시 신청할 수 있어요)
+      if (row && row.status === 'no') return json({ status: 'no' });
+      if (row && row.secret_hash === hash) {
+        // 지난번에 그 사이트에 닿지 않아 확인하지 못했으면 이번에 다시 확인해요 (잠깐의 통신 장애가 끝나면 확인됨으로)
+        let checked = row.checked !== 0;
+        if (!checked) {
+          const pv = await proveSite(site, hash);
+          if (pv === 'bad') throw new HttpError(400, '신청한 사이트를 확인하지 못했어요.', 'proof');
+          checked = pv === 'ok';
+        }
+        if (row.name !== name || row.status === 'wait' || checked !== (row.checked !== 0)) {
+          await env.DB.prepare('UPDATE share_asks SET name = ?, checked = ?, updated_at = ? WHERE id = ?').bind(name, checked ? 1 : 0, t, row.id).run();
+        }
+        return json({ status: row.status, checked });
+      }
+      // 그 사이트가 정말 이 신청을 했는지 확인해요 (그 사이트 주인만 같은 SHA-256 을 보여 줄 수 있어요).
+      // 다른 값이면 받지 않아요. 그 사이트에 닿지 않으면 '확인 못 함'으로 받아 두고, 같은 신청이 다시 오면 다시 확인해요.
+      // 확인하기 전에는 형님이 허락할 수 없고 열쇠도 나가지 않아요
+      const pv = await proveSite(site, hash);
+      if (pv === 'bad') throw new HttpError(400, '신청한 사이트를 확인하지 못했어요.', 'proof');
+      const checked = pv === 'ok' ? 1 : 0;
+      if (row) {
+        // 같은 사이트가 비밀을 새로 만들었어요 (데이터베이스를 새로 만들었을 때). 확인한 경우에만 바꾸고, 허락한 것은 그대로예요
+        if (!checked) throw new HttpError(400, '신청한 사이트를 확인하지 못했어요.', 'proof');
+        await env.DB.prepare('UPDATE share_asks SET secret_hash = ?, name = ?, checked = 1, updated_at = ? WHERE id = ?').bind(hash, name, t, row.id).run();
+        return json({ status: row.status });
+      }
+      // 허락을 기다리는 신청 수 세기와 넣기를 한 번에 (동시에 와도 30곳을 넘지 않게). 같은 사이트가 동시에 오면 하나만
+      const ins = await env.DB.prepare(
+        `INSERT INTO share_asks (site, name, secret_hash, status, checked, created_at, updated_at)
+           SELECT ?, ?, ?, 'wait', ?, ?, ? WHERE (SELECT COUNT(*) FROM share_asks WHERE status = 'wait') < ?
+           ON CONFLICT(site) DO NOTHING`,
+      ).bind(site, name, hash, checked, t, t, ASK_WAIT_MAX).run();
+      if (!(ins && ins.meta && ins.meta.changes)) {
+        const again = await env.DB.prepare('SELECT status, secret_hash FROM share_asks WHERE site = ?').bind(site).first();
+        if (again && again.secret_hash === hash) return json({ status: again.status, checked: !!checked });
+        if (again) throw new HttpError(409, '같은 사이트의 신청을 처리하고 있어요. 잠시 뒤 다시 해 주세요.', 'busy');
+        throw new HttpError(429, '신청이 너무 많아요. 나중에 다시 해 주세요.', 'ask_full');
+      }
+      return json({ status: 'wait', checked: !!checked });
+    }
+    // 열쇠 받아 가기
+    const secret = String(b.secret || '');
+    if (!ASK_SECRET_RE.test(secret)) throw new HttpError(400, '신청 모양이 맞지 않아요.', 'bad_ask');
+    const row = await env.DB.prepare('SELECT * FROM share_asks WHERE secret_hash = ?').bind(await sha256Hex(secret)).first();
+    if (!row) throw new HttpError(404, '신청이 없어요.', 'ask_gone');
+    if (row.status === 'wait' || row.checked === 0) return json({ status: 'wait' }, 202);
+    if (row.status === 'no') throw new HttpError(403, '형님이 아직 허락하지 않았어요.', 'ask_no');
+    const kr = row.key_id ? await env.DB.prepare('SELECT id, on_flag FROM share_keys WHERE id = ?').bind(row.key_id).first() : null;
+    if (row.status === 'done' && (!kr || !kr.on_flag)) throw new HttpError(403, '열쇠가 꺼져 있어요.', 'key_off');
+    const key = `ivk_${randomToken(32)}`;
+    const kh = await sha256Hex(key);
+    if (kr) {
+      // 같은 비밀로 다시 받기: 그 열쇠 줄의 글자만 바꿔요. 동시에 두 번 오면 먼저 바꾼 쪽만 (나중 쪽은 409, 원장님 사이트가 다음에 다시 물어요)
+      const old = await env.DB.prepare('SELECT key_hash FROM share_keys WHERE id = ?').bind(kr.id).first();
+      const u = await env.DB.prepare('UPDATE share_keys SET key_hash = ? WHERE id = ? AND key_hash = ? AND on_flag = 1').bind(kh, kr.id, old ? old.key_hash : '').run();
+      if (!(u && u.meta && u.meta.changes)) throw new HttpError(409, '열쇠를 만드는 중이에요. 잠시 뒤 다시 해 주세요.', 'busy');
+      await env.DB.prepare("UPDATE share_asks SET status = 'done', updated_at = ? WHERE id = ?").bind(t, row.id).run();
+      return json({ key });
+    }
+    // 처음 받기: 열쇠 줄을 만들고, 신청 줄이 아직 '허락함'일 때만 이 열쇠로 묶어요. 동시에 온 다른 요청이 먼저 묶었으면 만든 줄을 지워요
+    const r = await env.DB.prepare('INSERT INTO share_keys (name, key_hash, on_flag, created_at, hits) VALUES (?, ?, 1, ?, 0)').bind(row.name, kh, t).run();
+    const keyId = (r && r.meta && r.meta.last_row_id) || (await env.DB.prepare('SELECT id FROM share_keys WHERE key_hash = ?').bind(kh).first()).id;
+    const u = await env.DB.prepare("UPDATE share_asks SET status = 'done', key_id = ?, updated_at = ? WHERE id = ? AND status = 'ok' AND key_id IS NULL").bind(keyId, t, row.id).run();
+    if (!(u && u.meta && u.meta.changes)) {
+      await env.DB.prepare('DELETE FROM share_keys WHERE id = ?').bind(keyId).run();
+      throw new HttpError(409, '열쇠를 만드는 중이에요. 잠시 뒤 다시 해 주세요.', 'busy');
+    }
+    return json({ key });
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- 원장님 사이트: 신청하고 허락되면 열쇠 받기
+const ASK_KEYS = ['share_secret', 'share_state', 'share_ask_off', 'share_ask_secret', 'share_ask_hash', 'share_ask_site', 'share_ask_at', 'share_ask_try', 'share_ask_state', 'academy_name'];
+async function putSettings(env, obj) {
+  const list = Object.entries(obj).map(([k, v]) => env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, String(v)));
+  if (list.length) await env.DB.batch(list);
+}
+// origin: 원장님이 연 강의실 주소 (cron 에서는 '' 이고 전에 적어 둔 주소를 써요). force: 1분 기다리지 않고 바로 (설정 화면의 '지금 확인')
+// 돌려주는 것: { state } — source(형님 사이트), key(열쇠가 있어요), wait, no, off, gone, ask_fail, unreachable, ''(아직 주소를 몰라요)
+export async function shareLink(env, origin = '', force = false) {
+  if (isShareSource()) return { state: 'source' };
+  const read = async () => {
+    const { results } = await env.DB.prepare(`SELECT key, value FROM settings WHERE key IN (${ASK_KEYS.map(() => '?').join(', ')})`).bind(...ASK_KEYS).all();
+    return Object.fromEntries((results || []).map((r) => [r.key, r.value]));
+  };
+  let s = await read();
+  // 열쇠가 있으면 할 일이 없어요. 형님 사이트가 그 열쇠를 꺼졌다고 했으면 신청으로 새 열쇠를 받을 수 있어요 (형님이 다시 허락했을 때)
+  if (KEY_RE.test(String(s.share_secret || '')) && !isOff(s.share_state)) return { state: 'key' };
+  // 원장님이 열쇠를 지웠으면 다시 신청하지 않아요 (설정의 '지금 확인'이나 열쇠 붙여 넣기로 다시 켜요)
+  if (s.share_ask_off === '1') {
+    if (!force) return { state: 'stopped' };
+    await env.DB.prepare("DELETE FROM settings WHERE key = 'share_ask_off'").run();
+  }
+  const t = Date.now();
+  const prevTry = String(s.share_ask_try || '');
+  if (!force && t - (Number(prevTry) || 0) < ASK_TRY_MS) return { state: s.share_ask_state || '' };
+  // 한 번에 하나만: 묻는 때를 먼저 '내가 본 값일 때만' 바꿔요. 동시에 돈 다른 요청(cron, 다른 탭)이 먼저 바꿨으면 이번에는 묻지 않아요
+  const lock = prevTry
+    ? await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'share_ask_try' AND value = ?").bind(String(t), prevTry).run()
+    : await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('share_ask_try', ?) ON CONFLICT(key) DO NOTHING").bind(String(t)).run();
+  if (!(lock && lock.meta && lock.meta.changes)) return { state: s.share_ask_state || '' };
+  const save = {};
+  let secret = String(s.share_ask_secret || '');
+  let hash = String(s.share_ask_hash || '');
+  if (!ASK_SECRET_RE.test(secret) || !ASK_HASH_RE.test(hash)) {
+    secret = randomToken(32);
+    hash = await sha256Hex(secret);
+    // 비밀을 먼저 적어 둬요: 형님 사이트가 신청을 확인하러 /api/share/proof 를 부르기 전에
+    await putSettings(env, { share_ask_secret: secret, share_ask_hash: hash, share_ask_at: 0 });
+    s.share_ask_at = '0';
+  }
+  const fromOrigin = askSite(origin);
+  const site = fromOrigin || askSite(s.share_ask_site);
+  // 받은 주소는 묻기 전에 적어 둬요: 첫 신청이 통신 오류로 끝나도 10분마다 도는 cron 이 이 주소로 다시 신청해요
+  if (fromOrigin && fromOrigin !== s.share_ask_site) await putSettings(env, { share_ask_site: fromOrigin, share_ask_at: 0 });
+  let state = s.share_ask_state || '';
+  let askedAt = fromOrigin && fromOrigin !== s.share_ask_site ? 0 : Number(s.share_ask_at) || 0;
+  const post = async (p, body) => {
+    try {
+      const res = await fetch(`${upstreamOf(env)}${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      let j = {};
+      try {
+        j = await res.json();
+      } catch {
+        j = {};
+      }
+      return { status: res.status, j: j || {} };
+    } catch {
+      return { status: 0, j: {} };
+    }
+  };
+  // 신청: 처음, 주소가 바뀌었을 때, 형님 사이트가 신청을 모른다고 했을 때, 지난 신청이 실패했을 때, 6시간마다
+  if (site && (state === 'gone' || state === 'ask_fail' || state === 'unreachable' || state === 'unchecked' || !(askedAt > 0) || t - askedAt > ASK_EVERY_MS)) {
+    const r = await post('/api/share/ask', { site, name: str(s.academy_name, 60) || '우리 학원', hash });
+    if (r.status === 200 && ['wait', 'ok', 'done', 'no'].includes(r.j.status)) {
+      askedAt = t;
+      save.share_ask_at = t;
+      // 형님 사이트가 이 사이트를 아직 확인하지 못했으면(그때 닿지 않음) 다음에(10분 뒤) 다시 신청해서 확인받아요
+      state = r.j.status === 'no' ? 'no' : r.j.checked === false ? 'unchecked' : 'wait';
+    } else state = r.status === 0 || r.status === 409 ? 'unreachable' : 'ask_fail';
+  }
+  // 받기: 형님 사이트가 신청을 받아 둔 뒤에만. 허락하지 않았다고 들었어도 물어봐요 (형님이 나중에 허락하면 10분 안에 받게)
+  if (askedAt > 0 && state !== 'ask_fail' && state !== 'unreachable') {
+    const r = await post('/api/share/claim', { secret });
+    if (r.status === 200 && KEY_RE.test(String(r.j.key || ''))) {
+      // 묻는 사이에 원장님이 열쇠를 지웠거나(멈춤) 다른 열쇠를 붙여 넣었으면 받은 열쇠를 넣지 않아요 (늦게 온 답이 원장님 결정을 덮지 않게)
+      const w = await env.DB.prepare(
+        `INSERT INTO settings (key, value) SELECT 'share_secret', ?
+           WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key = 'share_ask_off' AND value = '1')
+             AND NOT EXISTS (SELECT 1 FROM settings WHERE key = 'share_secret' AND value <> ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      ).bind(r.j.key, String(s.share_secret || '')).run();
+      if (w && w.meta && w.meta.changes) {
+        await clearShareCache(env);
+        await putSettings(env, { ...save, share_state: '', share_ask_state: 'key' });
+        return { state: 'key' };
+      }
+      s = await read();
+      return { state: s.share_ask_off === '1' ? 'stopped' : 'key' };
+    }
+    if (r.status === 202) state = state === 'unchecked' ? 'unchecked' : 'wait';
+    else if (r.status === 403) state = r.j.code === 'key_off' ? 'off' : 'no';
+    else if (r.status === 404) state = 'gone';
+    else if (r.status === 0 || r.status === 409) state = 'unreachable';
+  }
+  save.share_ask_state = state;
+  await putSettings(env, save);
+  return { state };
 }

@@ -66,6 +66,7 @@ import m0062 from '../migrations/0062_class_progress.sql';
 import m0063 from '../migrations/0063_school_exams.sql';
 import m0064 from '../migrations/0064_ivy_vocab.sql';
 import m0065 from '../migrations/0065_share_keys.sql';
+import m0066 from '../migrations/0066_share_asks.sql';
 
 const MIGRATIONS = [
   ['0001_init.sql', m0001],
@@ -133,6 +134,7 @@ const MIGRATIONS = [
   ['0063_school_exams.sql', m0063],
   ['0064_ivy_vocab.sql', m0064],
   ['0065_share_keys.sql', m0065],
+  ['0066_share_asks.sql', m0066],
 ];
 
 function statements(sql) {

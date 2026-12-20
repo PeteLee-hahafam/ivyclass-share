@@ -31,7 +31,7 @@ import { handleBooks } from './api_books.js';
 import { handleIdiom, handleIdiomStudent } from './api_idiom.js';
 import { handleTopic } from './api_topic.js';
 import { handleEty } from './api_ety.js';
-import { handleShareUp, handleShareAdmin, protectedAsset, serveProtected, normPath, PROTECT } from './share.js';
+import { handleShareUp, handleShareAdmin, handleSharePublic, shareLink, protectedAsset, serveProtected, normPath, PROTECT } from './share.js';
 import { ensureDb } from './db.js';
 import { handlePushStudent, dailyPush } from './push.js';
 
@@ -289,6 +289,12 @@ async function route(request, env) {
 
   // ---------------------------------------------------------------- 원장님 학원 사이트가 학원 열쇠로 형님 자료를 받아 가는 곳 (share.js, 로그인 없이 열쇠로)
   if (path.startsWith('/api/share/up/')) return handleShareUp(request, env, path);
+  // 자료 신청 (12/20, share.js): 원장님 사이트가 형님 사이트에 신청하고(ask) 허락되면 열쇠를 받아 가요(claim). 형님 사이트는 신청한 사이트를 확인해요(proof)
+  if (path.startsWith('/api/share/')) {
+    const r = await handleSharePublic(request, env, path);
+    if (r) return r;
+    throw new HttpError(404, '없는 주소예요.');
+  }
 
   // ---------------------------------------------------------------- 브라우저 요청
   if (m !== 'GET' && m !== 'HEAD' && request.headers.get('X-Ivy') !== '1') {
@@ -328,8 +334,8 @@ async function route(request, env) {
       const rb = await handleBackup(request, env, path.slice('/api/admin/backup'.length), 'web', user.name);
       if (rb) return rb;
     }
-    // 원장님 학원 열쇠 (형님 사이트에서 만들고 끄기, 원장님 사이트에서 받은 열쇠 넣기)도 원장님만 (share.js)
-    if (path === '/api/admin/share-key' || path.startsWith('/api/admin/share-keys')) {
+    // 원장님 학원 열쇠 (형님 사이트에서 만들고 끄기, 자료 신청 허락, 원장님 사이트에서 받은 열쇠 넣기와 자료 신청)도 원장님만 (share.js)
+    if (path.startsWith('/api/admin/share-key')) {
       requireOwner(user);
       const rk = await handleShareAdmin(request, env, path);
       if (rk) return rk;
@@ -370,6 +376,8 @@ export default {
         await runListenPlans(env, Math.floor(event.scheduledTime / 1000)).then((x) => x.sent && console.log(`듣기 예약 ${x.sent}개를 냈어요`)).catch((e) => console.error(e && e.stack ? e.stack : e));
         // 1월 1일 학년 올리기 (graderoll.js): 한 해에 한 번만
         await rollGrades(env, event.scheduledTime).then((x) => x.rolled && console.log(`학년을 올렸어요: 반 ${x.classes}개, 학생 ${x.users}명`)).catch((e) => console.error(e && e.stack ? e.stack : e));
+        // 자료 신청 (share.js): 형님이 허락했으면 열쇠를 받아 넣어요 (원장님 사이트만, 열쇠가 있으면 데이터베이스 한 번 읽고 끝)
+        await shareLink(env).then((x) => x.state === 'key' && console.log('형님 자료 열쇠를 확인했어요')).catch((e) => console.error(e && e.stack ? e.stack : e));
         const r = await dailyPush(env, event.scheduledTime);
         if (r.sent) console.log(`숙제 알림 ${r.sent}개를 보냈어요`);
       })().catch((e) => console.error(e && e.stack ? e.stack : e)),

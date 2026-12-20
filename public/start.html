@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="format-detection" content="telephone=no">
+<title>강의실 자동 업데이트 켜기</title>
+<link rel="stylesheet" href="/assets/pretendard.css">
+<link rel="stylesheet" href="/assets/start.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>강의실 자동 업데이트 켜기</h1>
+  <p class="lead">원장님 GitHub 강의실 저장소에 업데이트 파일을 한 번 넣어요. 컴퓨터에서, GitHub에 로그인한 브라우저로 열어 주세요.</p>
+
+  <section class="card">
+    <h2><span class="n">1</span>내 강의실 저장소</h2>
+    <form id="find" class="row">
+      <input id="repo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://github.com/아이디/ivyclass">
+      <button type="submit" class="btn">확인</button>
+    </form>
+    <p class="hint">GitHub에서 강의실 저장소를 열고 주소창의 주소를 붙여 넣어요. GitHub 아이디만 넣어도 공개 저장소면 찾아요.</p>
+    <p id="msg" class="msg" role="status"></p>
+  </section>
+
+  <section class="card" id="s2" hidden>
+    <h2><span class="n">2</span>업데이트 파일 넣기</h2>
+    <p id="have" hidden>이미 업데이트 파일이 있어요. <a id="runlink" target="_blank" rel="noopener">강의실 업데이트 기록</a>을 열어 초록 체크가 있는지 봐 주세요. 꺼져 있다고 나오면 <b>Enable workflow</b>, 바로 받으려면 <b>Run workflow</b> 를 눌러요.</p>
+    <div id="add">
+      <p id="branchrow" class="row hint" hidden><label for="branch" style="align-self:center">저장소 기본 가지</label><select id="branch"><option value="main">main</option><option value="master">master</option></select></p>
+      <p id="ymlbad" class="msg bad" hidden>업데이트 파일 내용을 받지 못했어요. 잠시 뒤 <button type="button" id="retry" class="link">다시 받기</button>를 눌러 주세요.</p>
+      <button type="button" id="go" class="btn big" disabled>GitHub에서 파일 넣기</button>
+      <ol class="steps">
+        <li>열린 GitHub 화면 오른쪽 위 초록 <b>Commit changes…</b> 를 눌러요.</li>
+        <li>작은 창이 뜨면 다시 <b>Commit changes</b> 를 눌러요. 끝이에요.</li>
+      </ol>
+      <p class="hint">2~3분 뒤 강의실이 새 판이 되고, 그 뒤로는 1시간마다 저절로 받아요. 내용 칸이 비어 있으면 붙여 넣기(Ctrl+V)만 해 주세요. 내용은 버튼을 누를 때 복사해 두었어요. 이미 있는 파일이라고 나오면 파일을 넣지 않아도 돼요.</p>
+      <details id="manual" hidden><summary>내용 직접 복사하기</summary>
+        <textarea id="ymltext" readonly rows="8" spellcheck="false"></textarea>
+        <button type="button" id="copy" class="btn">내용 복사</button></details>
+    </div>
+  </section>
+
+  <section class="card" id="s3" hidden>
+    <h2><span class="n">3</span>저장소를 비공개로 바꾸기</h2>
+    <p>지금 이 저장소는 누구나 볼 수 있어요. 학원 설정과 예전 교재 자료가 보이지 않게 비공개로 바꿔 주세요. 비공개여도 강의실과 업데이트는 그대로예요.</p>
+    <a id="setlink" class="btn" target="_blank" rel="noopener">저장소 설정 열기</a>
+    <ol class="steps">
+      <li>맨 아래 <b>Danger Zone</b> 에서 <b>Change visibility</b> 를 눌러요.</li>
+      <li><b>Change to private</b> 를 고르고, 나오는 확인 단추를 차례로 눌러요.</li>
+    </ol>
+  </section>
+
+  <section class="card" id="s4" hidden>
+    <h2><span class="n" id="n4">3</span>교재 자료</h2>
+    <p>새 판이 되면 원장님 계정으로 강의실에 한 번 들어가 주세요. 형님께 자료 신청이 저절로 가고, 형님이 허락하면 10분 안에 단어 증보 교재, 어원, 보카 예문, 문법 문제가 들어와요. 열쇠를 붙여 넣지 않아도 돼요.</p>
+  </section>
+</main>
+<script type="module" src="/assets/start.js"></script>
+</body>
+</html>

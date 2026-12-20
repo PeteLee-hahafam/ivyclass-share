@@ -474,6 +474,11 @@ export function TeacherApp({ info, me, onLogout, onInfo }) {
   useEffect(() => {
     if (me.owner) syncAppIcon(info).catch(() => {});
   }, [info.logo_ver, info.app_icon_mode, info.app_icon_bg]);
+  // 형님 자료 신청 (12/20, src/share.js shareLink): 원장님 학원 사이트는 원장님이 강의실을 열면 형님 사이트에 자료를 신청하고,
+  // 형님이 허락했으면 열쇠를 받아 넣어요. 형님 사이트나 열쇠가 이미 있는 사이트는 서버가 바로 끝내요 (형님 사이트에 묻는 것은 1분에 한 번까지)
+  useEffect(() => {
+    if (me.owner) api('/api/admin/share-key/link', { method: 'POST', body: {} }).catch(() => {});
+  }, []);
   const route = mapOld(raw);
   useEffect(() => {
     if (route !== raw) history.replaceState(history.state, '', `#${route}`);
@@ -856,6 +861,7 @@ function buildTodos(data, on, academy, owner) {
     if (bd === null || bd > 9) out.push({ text: bd === null ? '학생 기록을 아직 한 번도 내려받지 않았어요' : `학생 기록을 내려받은 지 ${bd}일 지났어요`, sub: '학원 PC의 제작 엔진을 켜 두면 일주일에 한 번 스스로 받아요. 지금 직접 받을 수도 있어요', go: '내려받기', act: () => go('/settings/backup') });
   }
   if (c.flags > 0) out.push({ text: `학생이 문제나 정답이 이상하다고 알린 문항이 ${c.flags}개 있어요`, sub: '정답을 확인하거나 고쳐 주세요. AI가 만든 정답의 틀린 곳을 학생이 찾아 준 것일 수 있어요', go: '살펴보기', act: () => openFlags() });
+  if (owner && c.share_asks > 0) out.push({ text: `원장님 학원 ${c.share_asks}곳이 교재 자료를 신청했어요`, sub: '허락하면 10분 안에 그 학원 강의실에 교재 자료가 들어가요', go: '살펴보기', act: () => go('/settings') });
   if (c.lt_new > 0) out.push({ text: `새 레벨테스트 결과가 ${c.lt_new}개 있어요`, sub: '결과를 확인하고 학부모님께 리포트를 보내 주세요', go: '결과 보기', act: () => go('/classes/lt') });
   if (!data.engine.connected) out.push(owner ? { text: '학원 PC에 제작 엔진을 설치해 주세요', sub: '설치 파일 하나만 실행하면 돼요', go: '설치하기', act: () => go('/settings/engine') } : { text: '제작 엔진이 아직 연결되지 않았어요', sub: '원장님 계정에서 학원 PC에 설치해요', go: '엔진 보기', act: () => go('/settings/engine') });
   else if (!on && c.working > 0) out.push({ text: `강의 ${c.working}개가 제작 엔진을 기다리고 있어요`, sub: '학원 PC에서 제작 엔진을 켜 주세요', go: '엔진 보기', act: () => go('/settings/engine') });
@@ -4959,6 +4965,7 @@ function SettingsAcademy({ onInfo }) {
 // 열쇠 글자는 만들 때 한 번만 보여요 (사이트에는 열쇠를 알아볼 표시만 남아요)
 function ShareKeys() {
   const { data, reload } = useAsync(() => api('/api/admin/share-keys'), []);
+  const { data: ad, reload: reloadAsks } = useAsync(() => api('/api/admin/share-keys/asks'), []);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState('');
   const [made, setMade] = useState(null);
@@ -4983,6 +4990,7 @@ function ShareKeys() {
       await api(`/api/admin/share-keys/${k.id}`, { method: 'PATCH', body: { on: !k.on } });
       toast(k.on ? '껐어요' : '켰어요');
       reload(true);
+      reloadAsks(true);
     } catch (er) {
       toastErr(er);
     }
@@ -4995,14 +5003,51 @@ function ShareKeys() {
       await api(`/api/admin/share-keys/${k.id}`, { method: 'DELETE' });
       toast('지웠어요');
       reload(true);
+      reloadAsks(true);
     } catch (er) {
       toastErr(er);
     }
     setBusy('');
   };
+  // 자료 신청: 허락하면 그 학원 사이트가 10분 안에 열쇠를 받아 가요 (원장님은 붙여 넣지 않아요)
+  const answer = async (a, yes) => {
+    if (!yes && !(await confirmBox({ title: `${a.name} 신청을 허락하지 않을까요?`, body: a.status === 'done' ? '받아 간 열쇠를 꺼요. 그 학원은 10분쯤 안에 교재 자료가 비어요. 나중에 허락을 누르면 다시 나와요.' : '그 학원에는 교재 자료가 나오지 않아요. 나중에 허락을 누르면 10분 안에 나와요.', ok: '허락하지 않기' }))) return;
+    setBusy(`a${a.id}`);
+    try {
+      await api(`/api/admin/share-keys/asks/${a.id}`, { method: 'POST', body: { ok: yes } });
+      toast(yes ? '허락했어요. 그 학원 강의실에 10분 안에 자료가 들어가요' : '허락하지 않았어요');
+      reloadAsks(true);
+      reload(true);
+    } catch (er) {
+      toastErr(er);
+    }
+    setBusy('');
+  };
+  const dropAsk = async (a) => {
+    if (!(await confirmBox({ title: `${a.name} 신청 줄을 지울까요?`, body: '신청 줄만 지워요. 받아 간 열쇠는 아래 열쇠 목록에서 따로 끄거나 지워요. 그 학원 사이트가 다시 신청하면 새 줄이 생겨요.', ok: '지우기', danger: true }))) return;
+    setBusy(`x${a.id}`);
+    try {
+      await api(`/api/admin/share-keys/asks/${a.id}`, { method: 'DELETE' });
+      reloadAsks(true);
+    } catch (er) {
+      toastErr(er);
+    }
+    setBusy('');
+  };
+  const asks = (ad && ad.asks) || [];
+  const askText = (a) => (a.status === 'wait' ? '허락을 기다려요' : a.status === 'ok' ? '허락했어요. 그 학원 사이트가 열쇠를 받아 가기 전이에요' : a.status === 'no' ? '허락하지 않았어요' : a.key_on === false ? '받아 간 열쇠가 꺼져 있어요' : a.key_on === null ? '받아 간 열쇠를 지웠어요' : '열쇠를 받아 갔어요');
   const keys = (data && data.keys) || [];
   return html`<section class="panel"><div class="panel-h"><h2>원장님 학원 열쇠</h2></div><div class="panel-b stack">
-      <p class="muted" style="margin:0;font-size:13.5px">공개판으로 강의실을 만든 원장님께 열쇠를 한 줄 드리면, 그 학원 설정에 붙여 넣어 단어 증보 교재, 어원, 보카 예문, 문법 문제를 받아 가요. 형님이 사이트를 새로 올리거나 열쇠를 끄면, 그 학원에서 자료를 열 때 마지막 확인에서 10분이 지났으면 바뀐 대로 나와요(새 자료, 또는 빈 자료). 이미 열어 둔 화면은 새로 고쳐야 바뀔 수 있어요.</p>
+      <p class="muted" style="margin:0;font-size:13.5px">공개판으로 강의실을 만든 원장님 사이트가 새 판을 받으면, 원장님이 강의실에 들어올 때 여기로 자료 신청이 저절로 와요. <b>허락</b>을 누르면 그 학원이 10분 안에 단어 증보 교재, 어원, 보카 예문, 문법 문제를 받아 가요. 원장님은 열쇠를 붙여 넣지 않아도 돼요. 형님이 사이트를 새로 올리거나 열쇠를 끄면, 그 학원에서 자료를 열 때 마지막 확인에서 10분이 지났으면 바뀐 대로 나와요(새 자료, 또는 빈 자료). 이미 열어 둔 화면은 새로 고쳐야 바뀔 수 있어요.</p>
+      ${asks.length > 0 && html`<div class="stack sm"><div class="label">자료 신청</div><ul class="rows" style="margin:0">${asks.map((a) => html`<li class="row" key=${`a${a.id}`}>
+          <div style="flex:1;min-width:0"><div class="row wrap" style="gap:6px 8px"><b>${a.name}</b><span class=${`chip ${a.status === 'wait' ? 'amber' : a.status === 'no' ? '' : 'ivy'}`}>${askText(a)}</span>${!a.checked && html`<span class="chip" title="신청할 때 그 사이트에 닿지 않아서 정말 그 사이트가 보낸 신청인지 아직 확인하지 못했어요. 그 사이트가 다시 신청하면(보통 10분 안) 확인되고 그때 허락할 수 있어요. 급하면 아래에서 열쇠를 직접 만들어 드려요">주소 확인 중</span>`}</div>
+            <div class="faint num" style="font-size:12.5px;margin-top:2px;word-break:break-all"><a href=${a.site} target="_blank" rel="noopener noreferrer">${a.site.replace(/^https:\/\//, '')}</a>, 신청한 날 ${fmtDate(a.created_at)}</div></div>
+          <div class="row" style="gap:4px;flex:none">
+            ${a.checked && (a.status === 'wait' || a.status === 'no' || (a.status === 'done' && a.key_on !== true)) && html`<${Btn} size="sm" busy=${busy === `a${a.id}`} onClick=${() => answer(a, true)}>허락</${Btn}>`}
+            ${(a.status === 'wait' || a.status === 'ok' || (a.status === 'done' && a.key_on === true)) && html`<${Btn} kind="ghost" size="sm" busy=${busy === `a${a.id}`} onClick=${() => answer(a, false)}>${a.status === 'wait' ? '허락 안 함' : '끊기'}</${Btn}>`}
+            <button class="btn ghost icon sm" title="신청 줄 지우기" aria-label=${`${a.name} 신청 줄 지우기`} disabled=${busy === `x${a.id}`} onClick=${() => dropAsk(a)}><${Icon} name="trash" size="sm" /></button></div>
+        </li>`)}</ul></div>`}
+      <div class="label" style="margin-top:4px">열쇠를 직접 만들어 드리기</div>
       <form class="row wrap" style="gap:8px;align-items:flex-end" onSubmit=${make}>
         <div style="flex:1;min-width:200px"><${Field} label="학원 이름"><input value=${name} maxlength="60" onInput=${(e) => setName(e.target.value)} placeholder="예: 행복영어학원" autocomplete="off" /></${Field}></div>
         <${Btn} type="submit" icon="key" busy=${busy === 'make'} disabled=${!name.trim()}>만들기</${Btn}>
@@ -5054,12 +5099,30 @@ function ShareKeyIn({ s, onDone }) {
     }
     setBusy('');
   };
-  const state = !s.share_key_set ? '아직 넣지 않았어요. 열쇠가 없으면 그 자료만 비어 있고 다른 기능은 그대로예요.'
-    : s.share_key_state === 'off' ? '열쇠가 꺼져 있어요. 형님께 여쭤 주세요.'
-    : '열쇠를 넣었어요. 자료를 열 때 마지막 확인에서 10분이 지났으면 형님 사이트에 바뀐 것이 있는지 다시 확인해요.';
+  // 형님께 자료 신청 (src/share.js shareLink): 지금 바로 다시 묻기
+  const check = async () => {
+    setBusy('link');
+    try {
+      const r = await api('/api/admin/share-key/link', { method: 'POST', body: { force: true } });
+      toast(r.state === 'key' ? '열쇠를 받았어요. 이제 자료가 나와요' : r.state === 'wait' ? '형님께 신청해 두었어요. 형님이 허락하면 10분 안에 들어와요' : r.state === 'no' ? '형님이 아직 허락하지 않았어요' : '지금은 형님 사이트에 닿지 않아요. 잠시 뒤 저절로 다시 해요');
+      onDone();
+    } catch (er) {
+      toastErr(er);
+    }
+    setBusy('');
+  };
+  const ask = s.share_ask_state || '';
+  const off = s.share_key_set && s.share_key_state === 'off';
+  const state = s.share_key_set && !off ? '열쇠를 넣었어요. 자료를 열 때 마지막 확인에서 10분이 지났으면 형님 사이트에 바뀐 것이 있는지 다시 확인해요.'
+    : ask === 'wait' || ask === 'unchecked' ? '형님께 자료를 신청해 두었어요. 형님이 허락하면 10분 안에 저절로 들어와요. 따로 할 일은 없어요.'
+    : ask === 'no' ? '형님이 아직 허락하지 않았어요. 형님께 여쭤 주세요.'
+    : off ? '열쇠가 꺼져 있어요. 형님께 여쭤 주세요.'
+    : ask === 'stopped' || ask === '' ? '아직 열쇠가 없어요. 열쇠가 없으면 그 자료만 비어 있고 다른 기능은 그대로예요. 지금 확인을 누르면 형님께 자료를 신청해요.'
+    : '형님 사이트에 신청하지 못했어요. 잠시 뒤 저절로 다시 해요.';
   return html`<section class="panel"><div class="panel-h"><h2>형님 자료 열쇠</h2></div><div class="panel-b stack">
-    <p class="muted" style="margin:0;font-size:13.5px">받은 열쇠를 붙여 넣으면 단어 증보 교재, 어원, 보카 예문, 문법 문제가 나와요.</p>
-    <div class=${`notice ${s.share_key_set && s.share_key_state === 'off' ? 'amber' : ''}`} role="status"><${Icon} name="key" /><div>${state}</div></div>
+    <p class="muted" style="margin:0;font-size:13.5px">형님이 허락하면 열쇠가 저절로 들어와서 단어 증보 교재, 어원, 보카 예문, 문법 문제가 나와요. 형님 사이트에는 학원 이름과 이 강의실 주소만 보내요. 열쇠를 따로 받으셨다면 아래에 붙여 넣어도 돼요.</p>
+    <div class=${`notice ${off || ask === 'no' ? 'amber' : ''}`} role="status"><${Icon} name="key" /><div style="flex:1">${state}</div>
+      ${!(s.share_key_set && !off) && html`<${Btn} type="button" kind="ghost" size="sm" busy=${busy === 'link'} onClick=${check}>지금 확인</${Btn}>`}</div>
     <form class="row wrap" style="gap:8px;align-items:flex-end" onSubmit=${save}>
       <div style="flex:1;min-width:220px"><${Field} label=${s.share_key_set ? '새 열쇠로 바꾸기' : '열쇠'}><input value=${key} onInput=${(e) => setKey(e.target.value)} placeholder="ivk_ 로 시작하는 한 줄" autocomplete="off" autocapitalize="off" spellcheck="false" /></${Field}></div>
       <${Btn} type="submit" icon="save" busy=${busy === 'save'} disabled=${!key.trim()}>저장</${Btn}>

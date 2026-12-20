@@ -12,7 +12,7 @@ import { homeworkItems, homeworkDueStmts, HOMEWORK_COUNT_SQL, homeworkCountBinds
 import { FLAGS_COUNT_SQL } from './api_flags.js';
 import { backupAt } from './api_backup.js';
 import { chunkCount, chunkLecture } from './api_chunks.js';
-import { shareStatus } from './share.js';
+import { shareStatus, shareAskCount } from './share.js';
 
 const round2 = (x) => Math.round(Number(x) * 100) / 100;
 
@@ -276,6 +276,8 @@ export async function handleAdmin(request, env, path, user) {
               ${FLAGS_COUNT_SQL} AS flags`,
     ).first();
     counts.lt_new = await ltNewCount(env);
+    // 원장님 학원이 보낸 자료 신청 (형님 사이트, 원장님만 허락해요)
+    counts.share_asks = isOwner(user) ? await shareAskCount(env) : 0;
     // 위쪽 메뉴의 숫자와 엔진 표시만 필요할 때 (화면을 옮길 때마다 불러요)
     if (url.searchParams.get('lite')) return json({ counts, engine });
     await ltCleanup(env);

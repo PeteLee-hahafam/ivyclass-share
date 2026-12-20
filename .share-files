@@ -110,6 +110,7 @@ migrations/0062_class_progress.sql
 migrations/0063_school_exams.sql
 migrations/0064_ivy_vocab.sql
 migrations/0065_share_keys.sql
+migrations/0066_share_asks.sql
 package-lock.json
 package.json
 public/assets/app.js
@@ -696,6 +697,8 @@ public/assets/report/report.css
 public/assets/report/weekly.js
 public/assets/schoolexam.js
 public/assets/shelf.js
+public/assets/start.css
+public/assets/start.js
 public/assets/student.js
 public/assets/styles.css
 public/assets/teacher.js
@@ -746,6 +749,7 @@ public/lt.html
 public/note.html
 public/print.html
 public/report.html
+public/start.html
 public/sw.js
 scripts/check-assigned-homework.mjs
 scripts/check-bank-passage-engine.mjs
